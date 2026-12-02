@@ -58,6 +58,7 @@ window.google.visualization.Query.setResponse = function(response) {
 
 document.addEventListener('DOMContentLoaded', () => {
     setupExcelImport();
+    setupClearAllData();
     const tbody = document.getElementById('tableBody');
     if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 40px; color: #94a3b8;">กำลังโหลดข้อมูลจาก Google Sheets...</td></tr>';
 
@@ -107,6 +108,16 @@ function extractOpdFromAddr(rawAddr) {
 
 // Utility function to format dates to YYYY-MM-DD
 function formatDateValue(val) {
+    const out = formatDateValueRaw(val);
+    // แปลงปี พ.ศ. (เช่น 2568) เป็น ค.ศ.
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(out);
+    if (m && parseInt(m[1], 10) > 2400) {
+        return `${parseInt(m[1], 10) - 543}-${m[2]}-${m[3]}`;
+    }
+    return out;
+}
+
+function formatDateValueRaw(val) {
     if (!val && val !== 0) return '';
     val = String(val).trim();
     // Google Visualization Date(yyyy, m, d)
@@ -210,6 +221,7 @@ window.parseGoogleSheetJSONP = function(response) {
 
             return {
                 id: hn,
+                cid: getVal(row, 'DT07_CID') || getVal(row, 'CID') || '',
                 name: name,
                 date: date,
                 addr: fullAddr,
@@ -314,6 +326,8 @@ function initializeDashboard() {
 let inlineFlatpickrInstance = null;
 let startFlatpickrInstance = null;
 let endFlatpickrInstance = null;
+let calendarListenersBound = false;
+let calendarRange = { min: '', max: '' };
 
 function initFilters() {
     const opds = [...new Set(rawData.map(d => d.opd))];
@@ -351,26 +365,38 @@ function initCalendarFilter(minDate, maxDate) {
     const toggleText = document.getElementById('toggleCalendarText');
     const toggleIcon = document.getElementById('toggleCalendarIcon');
 
-    // ปุ่มสลับแสดง / ย่อปฏิทิน
-    if (btnToggle && wrapperEl) {
-        btnToggle.addEventListener('click', () => {
-            const isHidden = wrapperEl.classList.toggle('collapsed');
-            if (toggleText) toggleText.textContent = isHidden ? 'แสดงปฏิทิน' : 'ย่อปฏิทิน';
-            if (toggleIcon) toggleIcon.textContent = isHidden ? '📅' : '📆';
+    // ผูก event ของปุ่มเพียงครั้งเดียว (initFilters ถูกเรียกซ้ำหลังนำเข้า Excel)
+    calendarRange = { min: minDate, max: maxDate };
+    const presetChips = document.querySelectorAll('.preset-chip');
+    if (!calendarListenersBound) {
+        calendarListenersBound = true;
+
+        // ปุ่มสลับแสดง / ย่อปฏิทิน
+        if (btnToggle && wrapperEl) {
+            btnToggle.addEventListener('click', () => {
+                const isHidden = wrapperEl.classList.toggle('collapsed');
+                if (toggleText) toggleText.textContent = isHidden ? 'แสดงปฏิทิน' : 'ย่อปฏิทิน';
+                if (toggleIcon) toggleIcon.textContent = isHidden ? '📅' : '📆';
+            });
+        }
+
+        // ปุ่มลัดเลือกช่วงเวลา (Quick Presets)
+        presetChips.forEach(chip => {
+            chip.addEventListener('click', () => {
+                presetChips.forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+
+                const preset = chip.getAttribute('data-preset');
+                applyDatePreset(preset, calendarRange.min, calendarRange.max);
+            });
         });
     }
 
-    // ปุ่มลัดเลือกช่วงเวลา (Quick Presets)
-    const presetChips = document.querySelectorAll('.preset-chip');
-    presetChips.forEach(chip => {
-        chip.addEventListener('click', () => {
-            presetChips.forEach(c => c.classList.remove('active'));
-            chip.classList.add('active');
-
-            const preset = chip.getAttribute('data-preset');
-            applyDatePreset(preset, minDate, maxDate);
-        });
+    // ล้างปฏิทินเดิมก่อนสร้างใหม่
+    [inlineFlatpickrInstance, startFlatpickrInstance, endFlatpickrInstance].forEach(inst => {
+        if (inst && typeof inst.destroy === 'function') inst.destroy();
     });
+    inlineFlatpickrInstance = startFlatpickrInstance = endFlatpickrInstance = null;
 
     const thaiLocale = {
         firstDayOfWeek: 0,
@@ -1854,21 +1880,44 @@ async function handleExcelFile(file) {
     reader.onload = async function(e) {
         try {
             const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+            // raw: true = ไม่ให้ SheetJS เดาค่าจากข้อความ (ไฟล์ HTML/CSV) ป้องกันวันที่ 01/10/2568 ถูกอ่านเป็นเดือน/วัน
+            const workbook = XLSX.read(data, { type: 'array', cellDates: true, raw: true });
             
             if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
                 alert("ไฟล์ Excel ไม่มีแผ่นงาน (Sheet)");
                 return;
             }
 
-            const firstSheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[firstSheetName];
-            const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '', raw: false });
+            // หาแผ่นงานและแถวหัวตารางที่มีคอลัมน์ HN / CID (รองรับไฟล์ที่มีแถวชื่อรายงานอยู่ด้านบน)
+            const KEY_HEADERS = ['dt07_hn', 'hn', 'pid', 'cid', 'dt07_cid', 'cidreal', 'dt07_nhso_id', 'id'];
+            let worksheet = null;
+            let headerRowIdx = 0;
+            for (const sn of workbook.SheetNames) {
+                const ws = workbook.Sheets[sn];
+                const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+                const idx = aoa.slice(0, 30).findIndex(r =>
+                    Array.isArray(r) && r.some(c => KEY_HEADERS.includes(cleanHeaderName(c).toLowerCase())));
+                if (idx >= 0) { worksheet = ws; headerRowIdx = idx; break; }
+            }
+            if (!worksheet) {
+                const firstWs = workbook.Sheets[workbook.SheetNames[0]];
+                const firstRow = (XLSX.utils.sheet_to_json(firstWs, { header: 1, defval: '', raw: true })[0] || [])
+                    .slice(0, 12).map(cleanHeaderName).join(', ');
+                console.warn('[TB import v36] header not found. First row:', firstRow);
+                alert("ไม่พบคอลัมน์ HN หรือ CID ในไฟล์ Excel\nกรุณาตรวจสอบว่าหัวตารางมีคอลัมน์ เช่น DT07_HN, HN, CID, DT07_CID\n\n[v36] หัวตารางที่อ่านได้: " + firstRow.substring(0, 300));
+                return;
+            }
+
+            // ใช้ raw: true เพื่อไม่ให้เลข CID 13 หลักถูกแปลงเป็น 1.23457E+12 และได้วันที่เป็น Date object
+            const rawRows = XLSX.utils.sheet_to_json(worksheet, { defval: '', raw: true, range: headerRowIdx });
+            const rows = rawRows.map(normalizeExcelRow);
 
             if (!rows || rows.length === 0) {
                 alert("ไม่พบข้อมูลในไฟล์ Excel ที่เลือก");
                 return;
             }
+
+            const wasEmpty = rawData.length === 0;
 
             // รวบรวม existing identifiers เพื่อตรวจสอบความซ้ำ
             const existingIds = new Set(rawData.map(d => String(d.id || '').trim().toLowerCase()));
@@ -1979,8 +2028,13 @@ async function handleExcelFile(file) {
             if (newRecords.length > 0) {
                 rawData = [...newRecords, ...rawData];
                 filteredData = [...rawData];
-                initFilters();
-                updateDashboard();
+                if (wasEmpty) {
+                    // กรณีโหลด Google Sheet ไม่สำเร็จ/ยังไม่โหลด ให้ตั้งค่าแดชบอร์ดทั้งหมด (รวมปุ่มกรอง)
+                    initializeDashboard();
+                } else {
+                    initFilters();
+                    updateDashboard();
+                }
             }
 
             // จัดการเรื่องการ Sync บันทึกย้อนกลับลง Google Sheet
@@ -2005,6 +2059,103 @@ async function handleExcelFile(file) {
         }
     };
     reader.readAsArrayBuffer(file);
+}
+
+// ล้างชื่อหัวคอลัมน์ (ไฟล์ .xls ที่ export จากระบบ TB เป็น HTML มีข้อความ "TD { mso-number-format:\@; }" ติดมาด้วย)
+function cleanHeaderName(h) {
+    let s = String(h === null || h === undefined ? '' : h);
+    // ตัดทุกอย่างจนถึงเครื่องหมาย } ตัวสุดท้าย (โค้ด CSS ที่ติดมากับหัวคอลัมน์)
+    if (s.indexOf('}') >= 0) s = s.substring(s.lastIndexOf('}') + 1);
+    return s.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// แปลงค่าในแต่ละเซลล์ให้เป็นข้อความที่ถูกต้อง (วันที่ -> YYYY-MM-DD, ตัวเลขยาว -> ไม่เป็น E+12)
+function normalizeExcelRow(row) {
+    const out = {};
+    for (const key in row) {
+        let v = row[key];
+        if (Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v)) {
+            // ใช้เวลาท้องถิ่น ป้องกันวันที่เลื่อนไป 1 วันจาก timezone
+            v = `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
+        } else if (typeof v === 'number') {
+            v = Number.isInteger(v) ? v.toFixed(0) : String(v);
+        } else if (v === null || v === undefined) {
+            v = '';
+        } else {
+            v = String(v);
+        }
+        out[cleanHeaderName(key)] = v.trim();
+    }
+    return out;
+}
+
+// ==========================================
+// ลบข้อมูลทั้งหมด (แดชบอร์ด + Google Sheet)
+// ==========================================
+function setupClearAllData() {
+    ['btnClearAllHeader', 'btnClearAllSidebar'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.addEventListener('click', handleClearAllData);
+    });
+}
+
+async function handleClearAllData() {
+    const total = rawData.length;
+    const hasSheet = !!GOOGLE_SCRIPT_WEBAPP_URL;
+
+    let msg = `⚠️ ยืนยันการลบข้อมูลผู้ป่วยทั้งหมด ${total.toLocaleString()} ราย?\n\n`;
+    msg += hasSheet
+        ? '• ข้อมูลบนแดชบอร์ดจะถูกล้าง\n• แถวข้อมูลทั้งหมดใน Google Sheet จะถูกลบ (เก็บเฉพาะหัวตาราง)\n\nการลบนี้ไม่สามารถย้อนกลับได้!'
+        : '• ข้อมูลบนแดชบอร์ดจะถูกล้าง\n• ยังไม่ได้เชื่อมต่อ Google Sheet จึงไม่ลบข้อมูลใน Sheet (กดรีเฟรชข้อมูลจะกลับมา)';
+    if (!confirm(msg)) return;
+
+    if (hasSheet) {
+        const typed = prompt('พิมพ์คำว่า  ลบทั้งหมด  เพื่อยืนยันการลบข้อมูลใน Google Sheet');
+        if (typed === null) return;
+        if (typed.trim() !== 'ลบทั้งหมด') {
+            alert('ข้อความยืนยันไม่ถูกต้อง ยกเลิกการลบข้อมูล');
+            return;
+        }
+    }
+
+    const buttons = ['btnClearAllHeader', 'btnClearAllSidebar'].map(id => document.getElementById(id)).filter(Boolean);
+    buttons.forEach(b => b.disabled = true);
+
+    let sheetStatus = '';
+    try {
+        if (hasSheet) {
+            await fetch(GOOGLE_SCRIPT_WEBAPP_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: 'clear_all', confirm: 'DELETE_ALL' })
+            });
+            sheetStatus = '\n\nส่งคำสั่งลบข้อมูลไปยัง Google Sheet แล้ว\n(กรุณาตรวจสอบใน Google Sheet และต้องอัปเดตโค้ด Apps Script เวอร์ชันใหม่ก่อน)';
+        }
+    } catch (err) {
+        console.error('Clear Google Sheet Error:', err);
+        sheetStatus = '\n\n❌ ส่งคำสั่งลบไปยัง Google Sheet ไม่สำเร็จ: ' + err.message;
+    } finally {
+        buttons.forEach(b => b.disabled = false);
+    }
+
+    // ล้างข้อมูลบนแดชบอร์ด
+    rawData = [];
+    filteredData = [];
+    try {
+        initFilters();
+        updateDashboard();
+    } catch (err) {
+        console.warn('Update after clear:', err);
+    }
+    const tbody = document.getElementById('tableBody');
+    if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 40px; color: #94a3b8;">ไม่มีข้อมูลผู้ป่วย — นำเข้าไฟล์ Excel เพื่อเพิ่มข้อมูล</td></tr>';
+    const totalEl = document.getElementById('totalPatients');
+    if (totalEl) totalEl.textContent = '0';
+    const statusSidebar = document.getElementById('importStatusSidebar');
+    if (statusSidebar) statusSidebar.textContent = 'ลบข้อมูลทั้งหมดแล้ว';
+
+    alert(`🗑️ ลบข้อมูลบนแดชบอร์ดเรียบร้อย (${total.toLocaleString()} ราย)` + sheetStatus);
 }
 
 // ฟังก์ชันส่งข้อมูลเข้า Google Apps Script เพื่อเขียนลง Google Sheet

@@ -785,6 +785,26 @@ tbody tr:hover {
     color: #f8fafc;
 }
 
+/* Danger (ลบข้อมูลทั้งหมด) */
+.btn-danger-header,
+.btn-danger-sidebar {
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.45);
+}
+
+.btn-danger-header:hover,
+.btn-danger-sidebar:hover {
+    background: rgba(239, 68, 68, 0.18);
+    color: #fecaca;
+    border-color: #ef4444;
+}
+
+.btn-danger-header:disabled,
+.btn-danger-sidebar:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
 /* Sync Banners */
 .sync-banner {
     border-radius: 8px;
