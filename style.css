@@ -39,65 +39,133 @@ body {
 
 /* Sidebar & Filters */
 .sidebar {
-    width: 330px;
-    background-color: var(--surface-color);
-    border-right: 1px solid var(--border-color);
-    padding: 20px 16px;
+    width: 328px;
+    background: linear-gradient(180deg, #0b221a 0%, #102b22 100%);
+    border-right: 1px solid #2b5f4d;
+    padding: 18px 16px;
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 16px;
     position: sticky;
     top: 0;
     height: 100vh;
     overflow-y: auto;
+    box-shadow: 4px 0 20px rgba(4, 18, 13, 0.25);
+}
+
+.sidebar::-webkit-scrollbar {
+    width: 5px;
+}
+.sidebar::-webkit-scrollbar-track {
+    background: rgba(11, 33, 25, 0.4);
+}
+.sidebar::-webkit-scrollbar-thumb {
+    background: #285948;
+    border-radius: 4px;
+}
+
+.logo {
+    background: rgba(22, 56, 44, 0.72);
+    border: 1px solid rgba(52, 211, 153, 0.24);
+    border-radius: 12px;
+    padding: 14px 16px;
 }
 
 .logo h2 {
-    font-size: 24px;
+    font-size: 22px;
+    letter-spacing: -0.3px;
     background: linear-gradient(135deg, #34d399, #2dd4bf);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     font-weight: 700;
+    line-height: 1.2;
+}
+
+.logo-subtitle {
+    font-size: 12px;
+    color: #a7cbbd;
+    display: block;
+    margin-top: 4px;
+    font-weight: 500;
 }
 
 .filters {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 14px;
+}
+
+.sidebar-section-header {
+    display: flex;
+    align-items: center;
+    padding: 0 2px;
 }
 
 .filters h3 {
-    font-size: 14px;
+    font-size: 12.5px;
     text-transform: uppercase;
-    letter-spacing: 1px;
-    color: var(--text-muted);
-    margin-bottom: 8px;
+    letter-spacing: 0.8px;
+    color: #82b5a2;
+    font-weight: 700;
+    margin: 0;
+}
+
+.sidebar-filter-card {
+    background: rgba(22, 56, 44, 0.48);
+    border: 1px solid rgba(40, 89, 72, 0.85);
+    border-radius: 12px;
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sidebar-action-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(40, 89, 72, 0.65);
+}
+
+.btn-reset-sidebar {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 13.5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
 }
 
 .filter-group {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
 }
 
 .filter-group label {
-    font-size: 13px;
-    color: var(--text-muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #c2e3d5;
+    letter-spacing: 0.1px;
 }
 
 .filter-input {
-    background-color: var(--bg-color);
+    background-color: #0b2019;
     border: 1px solid var(--border-color);
     color: var(--text-main);
-    padding: 10px 12px;
+    padding: 9px 12px;
     border-radius: 8px;
-    font-size: 14px;
+    font-size: 13.5px;
     outline: none;
-    transition: border-color 0.2s;
+    transition: border-color 0.2s, background-color 0.2s;
 }
 
 .filter-input:focus {
     border-color: var(--primary);
+    background-color: #0d261d;
 }
 
 .btn-primary, .btn-secondary {
@@ -634,9 +702,43 @@ tbody tr:hover {
 }
 
 .import-group {
-    border-top: 1px solid var(--border-color);
-    padding-top: 16px;
-    margin-top: 8px;
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px solid rgba(52, 211, 153, 0.28);
+    border-radius: 12px;
+    padding: 14px 12px;
+    margin-top: 2px;
+    gap: 9px;
+}
+
+.sidebar-migrant-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #6ee7b7;
+    letter-spacing: 0.2px;
+    margin-bottom: 2px;
+}
+
+.btn-sidebar-outline {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(11, 33, 25, 0.72);
+    color: #d1fae5;
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+    transition: all 0.2s ease;
+}
+
+.btn-sidebar-outline:hover {
+    background: rgba(16, 185, 129, 0.2);
+    border-color: #34d399;
+    color: #ffffff;
 }
 
 .import-status {
@@ -1724,22 +1826,30 @@ body.theme-migrant .migrant-entry-menu-btn:hover {
     color: #3d2624;
 }
 
+/* ========================================================
+   MODAL LAYERS (ป้องกัน Modal รหัสผ่าน/ฟอร์ม ถูกซ่อนด้านหลัง)
+   ======================================================== */
+.modal-layer-base { z-index: 9990; }
+.modal-layer-mid { z-index: 10010; }
+.modal-layer-settings { z-index: 10020; }
+.modal-layer-top { z-index: 10040; }
+
 .btn-migrant-add {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: linear-gradient(135deg, #d46a7e, #be5368);
-    color: #ffffff;
-    border: 1px solid rgba(190, 83, 104, 0.45);
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #052e16;
+    border: 1px solid rgba(52, 211, 153, 0.45);
     border-radius: 8px;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 3px 10px rgba(212, 106, 126, 0.28);
+    box-shadow: 0 3px 10px rgba(16, 185, 129, 0.25);
     transition: all 0.2s ease;
 }
 
 .btn-migrant-add:hover {
-    background: linear-gradient(135deg, #be5368, #a64256);
+    background: linear-gradient(135deg, #34d399, #10b981);
     transform: translateY(-1px);
 }
 
@@ -1891,5 +2001,59 @@ body.theme-migrant #inputWebAppUrl:focus {
     .tabs-bar-divider {
         display: none;
     }
+}
+
+/* All Records & Inline Edit Modal Styles */
+.migrant-all-modal-card {
+    max-width: 1180px;
+    width: 95%;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.migrant-all-body {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.migrant-all-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.btn-edit-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+    transition: all 0.18s ease;
+}
+
+.btn-edit-row:hover {
+    background: #10b981;
+    color: #052e16;
+}
+
+body.theme-migrant .btn-edit-row {
+    border-color: rgba(212, 106, 126, 0.45);
+    background: rgba(212, 106, 126, 0.12);
+    color: #b8475e;
+}
+
+body.theme-migrant .btn-edit-row:hover {
+    background: #d46a7e;
+    color: #ffffff;
 }
 

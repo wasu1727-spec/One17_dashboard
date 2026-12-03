@@ -40,7 +40,17 @@ const SHEET_MIGRANT_GID = '642580624';
 const SHEET_MIGRANT_JSONP_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${SHEET_MIGRANT_GID}&tqx=responseHandler:parseMigrantSheetJSONP`;
 
 // Google Apps Script Web App URL สำหรับบันทึกข้อมูลย้อนกลับเข้า Google Sheet
-let GOOGLE_SCRIPT_WEBAPP_URL = localStorage.getItem('clinic_google_webapp_url') || '';
+const DEFAULT_GOOGLE_SCRIPT_WEBAPP_URL = ''; // สามารถวาง URL เว็บแอปไว้ตรงนี้เพื่อให้ทุกเครื่องเชื่อมต่ออัตโนมัติ
+let GOOGLE_SCRIPT_WEBAPP_URL = localStorage.getItem('clinic_google_webapp_url') || DEFAULT_GOOGLE_SCRIPT_WEBAPP_URL;
+
+function escapeHtml(str) {
+    return String(str === null || str === undefined ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 let rawData = [];
 let filteredData = [];
@@ -293,10 +303,15 @@ function showError(msg) {
     }
 }
 
+let dashboardListenersBound = false;
+
 function initializeDashboard() {
     try {
         initFilters();
         updateDashboard();
+
+        if (dashboardListenersBound) return;
+        dashboardListenersBound = true;
 
         const btnApply = document.getElementById('applyFilters');
         if (btnApply) btnApply.addEventListener('click', applyFilters);
@@ -1191,7 +1206,7 @@ function updateSummaryCards() {
     const labelEl = document.querySelector('.total-card-label');
 
     if (activeDatasetTab === 'migrant') {
-        if (labelEl) labelEl.textContent = 'ผู้ป่วยต่างด้าว (Tb_Migrant)';
+        if (labelEl) labelEl.textContent = 'ผู้ป่วยต่างด้าว (TB_Migrant)';
         if (totalEl) totalEl.textContent = migrantFilteredData.length.toLocaleString();
     } else {
         if (labelEl) labelEl.textContent = 'ผู้ป่วยหลักทั้งหมด (Data)';
@@ -1519,14 +1534,9 @@ function createOrUpdateChart(chartId, type, data, options) {
         return;
     }
     
-    // ตั้งค่าสีเริ่มต้นให้เข้ากับโทนสีของแท็บปัจจุบัน
-    if (activeDatasetTab === 'migrant') {
-        Chart.defaults.color = '#6e4f4b';
-        Chart.defaults.borderColor = '#e2c4bc';
-    } else {
-        Chart.defaults.color = '#a7cbbd';
-        Chart.defaults.borderColor = '#285948';
-    }
+    // ตั้งค่าสีเริ่มต้นให้เข้ากับโทนสีเขียวสบายตา
+    Chart.defaults.color = '#a7cbbd';
+    Chart.defaults.borderColor = '#285948';
 
     const canvas = document.getElementById(chartId);
     if (!canvas) return;
@@ -2217,7 +2227,10 @@ function setupExcelImport() {
                 statusBox.style.display = 'none';
             }
         }
-        if (settingsModal) settingsModal.style.display = 'flex';
+        if (settingsModal) {
+            settingsModal.style.zIndex = '10020';
+            settingsModal.style.display = 'flex';
+        }
     };
 
     const closeSettings = () => {
@@ -2703,7 +2716,7 @@ function setupDatasetTabs() {
                 const banner = document.getElementById('migrantStatusBanner');
                 if (banner) {
                     banner.style.display = 'flex';
-                    banner.innerHTML = '<span>⏳ กำลังดึงข้อมูลล่าสุดจากชีต <strong>Tb_Migrant</strong>...</span>';
+                    banner.innerHTML = '<span>⏳ กำลังดึงข้อมูลล่าสุดจากชีต <strong>TB_Migrant</strong>...</span>';
                 }
                 loadMigrantSheetData(true);
             });
@@ -2750,12 +2763,18 @@ function ensureMigrantDomFallback() {
         if (card) card.remove();
     }
 
-    // อัปเดตชื่อหัวข้อการ์ด ผลสรุปแล็ป (TB_site) แม้กรณีไฟล์ index.html เดิมติดแคช
+    // อัปเดตชื่อหัวข้อการ์ดและปุ่มจาก Tb -> TB แม้กรณีไฟล์ index.html เดิมติดแคช
     const sumCont = document.getElementById('summaryChartContainer');
     if (sumCont && sumCont.parentElement) {
         const h3 = sumCont.parentElement.querySelector('h3');
         if (h3) h3.textContent = '🔬 ผลสรุปแล็ป (TB_site)';
     }
+    const tabMigSpan = document.querySelector('#tabBtnMigrantData span:nth-child(2)');
+    if (tabMigSpan) tabMigSpan.textContent = 'ผู้ป่วยต่างด้าว (TB_Migrant)';
+    const migHeaderTitle = document.querySelector('#migrantDashboardView .dashboard-group-title span:last-child');
+    if (migHeaderTitle) migHeaderTitle.textContent = 'รายงานข้อมูลผู้ป่วยวัณโรคต่างด้าว (TB_Migrant)';
+    const migSiteTitle = document.querySelector('#migSiteChartCont')?.parentElement?.querySelector('h3');
+    if (migSiteTitle) migSiteTitle.textContent = '🫁 ตำแหน่งวัณโรค (TB_Site)';
 
     if (document.getElementById('tabBtnMigrantData') && document.getElementById('migrantDashboardView')) return;
     const header = document.querySelector('.dashboard-header');
@@ -2794,7 +2813,7 @@ function ensureMigrantDomFallback() {
             <span class="tab-icon">🏥</span><span>ข้อมูลผู้ป่วยหลัก (Data)</span><span id="badgeCountMain" class="tab-count-badge">0</span>
         </button>
         <button type="button" id="tabBtnMigrantData" class="dataset-tab-btn" data-tab="migrant">
-            <span class="tab-icon">🌏</span><span>ผู้ป่วยต่างด้าว (Tb_Migrant)</span><span id="badgeCountMigrant" class="tab-count-badge">0</span>
+            <span class="tab-icon">🌏</span><span>ผู้ป่วยต่างด้าว (TB_Migrant)</span><span id="badgeCountMigrant" class="tab-count-badge">0</span>
         </button>
     `;
     header.insertAdjacentElement('afterend', tabsBar);
@@ -2822,7 +2841,7 @@ function ensureMigrantDomFallback() {
         <section class="dashboard-group">
             <div class="dashboard-group-header">
                 <div>
-                    <div class="dashboard-group-title"><span class="group-icon">🌏</span><span>รายงานข้อมูลผู้ป่วยวัณโรคต่างด้าว (Tb_Migrant)</span></div>
+                    <div class="dashboard-group-title"><span class="group-icon">🌏</span><span>รายงานข้อมูลผู้ป่วยวัณโรคต่างด้าว (TB_Migrant)</span></div>
                     <div class="dashboard-group-subtitle" style="margin-top:4px;">สรุปผลการรักษา ตำแหน่งวัณโรค แผนกที่รับรักษา สัญชาติ เพศ และผลตรวจ HIV</div>
                 </div>
                 <div class="migrant-toolbar">
@@ -2832,7 +2851,7 @@ function ensureMigrantDomFallback() {
             <div id="migrantStatusBanner" class="filter-result-badge" style="display:none;"></div>
             <div class="charts-grid-3">
                 ${migCardHtml('📊 ผลการรักษา (Outcome)', 'MigOutcome', '📊')}
-                ${migCardHtml('🫁 ตำแหน่งวัณโรค (Tb_Site)', 'MigSite', '🍩')}
+                ${migCardHtml('🫁 ตำแหน่งวัณโรค (TB_Site)', 'MigSite', '🍩')}
                 ${migCardHtml('🏥 แผนกที่รับรักษา (Ward)', 'MigWard', '🍩')}
             </div>
             <div class="charts-grid-3">
@@ -2847,22 +2866,9 @@ function ensureMigrantDomFallback() {
 function switchDatasetTab(tabName) {
     activeDatasetTab = tabName === 'migrant' ? 'migrant' : 'main';
 
-    // ป้องกันกรณีเบราว์เซอร์จำไฟล์ style.css เก่าไว้ใน Cache
-    if (!document.getElementById('migrantPinkBeigeFallbackStyle')) {
-        const st = document.createElement('style');
-        st.id = 'migrantPinkBeigeFallbackStyle';
-        st.textContent = `
-            body.theme-migrant{--bg-color:#f4e3dd;--surface-color:#fdf6f3;--border-color:#e2c4bc;--text-main:#3d2624;--text-muted:#7d5c58;--primary:#d46a7e;--primary-hover:#be5368;background-color:#f4e3dd !important;color:#3d2624 !important;}
-            body.theme-migrant .card,body.theme-migrant .sidebar{background-color:#fdf6f3 !important;border-color:#e2c4bc !important;}
-            body.theme-migrant .dashboard-header{background:linear-gradient(135deg,rgba(255,249,246,0.96),rgba(248,232,226,0.96)) !important;border-color:#e2c4bc !important;}
-            body.theme-migrant .header-title-box h1,body.theme-migrant .total-card-number .number{color:#3a2220 !important;}
-        `;
-        if (document.head) document.head.appendChild(st);
-    }
-
-    // สลับธีมพื้นหลัง: แท็บหลัก = สีเขียวสบายตา, แท็บต่างด้าว = สีชมพูเบจ (Pink-Beige)
+    // คงโทนสีเขียวสบายตาทั้งสองแท็บ
     if (document.body && document.body.classList) {
-        document.body.classList.toggle('theme-migrant', activeDatasetTab === 'migrant');
+        document.body.classList.remove('theme-migrant');
     }
 
     const btnMain = document.getElementById('tabBtnMainData');
@@ -2905,8 +2911,8 @@ function updateSidebarForActiveTab() {
         notice.className = 'sidebar-migrant-notice';
         notice.style.display = 'none';
         notice.innerHTML = `
-            <strong style="color:#6ee7b7; display:block; margin-bottom:4px;">🌏 โหมดผู้ป่วยต่างด้าว (Tb_Migrant)</strong>
-            กำลังแสดงสรุปกราฟและตารางสถิติทั้ง 6 หมวดจากชีต <code>Tb_Migrant</code> แยกต่างหาก
+            <strong style="color:#6ee7b7; display:block; margin-bottom:4px;">🌏 โหมดผู้ป่วยต่างด้าว (TB_Migrant)</strong>
+            กำลังแสดงสรุปกราฟและตารางสถิติทั้ง 6 หมวดจากชีต <code>TB_Migrant</code> แยกต่างหาก
         `;
         const h3 = filtersBox.querySelector('h3');
         if (h3) h3.insertAdjacentElement('afterend', notice);
@@ -2954,7 +2960,7 @@ function loadMigrantViaScriptTag() {
         const banner = document.getElementById('migrantStatusBanner');
         if (banner) {
             banner.style.display = 'flex';
-            banner.innerHTML = '<span style="color:#fca5a5;">❌ ไม่สามารถโหลดข้อมูลจากชีต Tb_Migrant ได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต</span>';
+            banner.innerHTML = '<span style="color:#fca5a5;">❌ ไม่สามารถโหลดข้อมูลจากชีต TB_Migrant ได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต</span>';
         }
     };
     document.body.appendChild(script);
@@ -3037,18 +3043,27 @@ window.parseMigrantSheetJSONP = function(response, showLoadedBanner = false) {
             const hivRaw = getCellVal(row, ['Hiv', 'HIV', 'B24_RESULT']);
 
             return {
+                _sheetRow: i + 2,
                 seq: autoNum || String(i + 1),
+                date_rx_raw: dateRx === '-' ? '' : dateRx,
                 date_rx: dateRx || '-',
+                tno_raw: tno,
                 tno: tno || '-',
+                hn_raw: hn,
                 hn: hn || '-',
+                name_raw: fullName,
                 name: fullName || '-',
                 tb_site_raw: tbSiteRaw,
                 tb_site: formatMigrantSite(tbSiteRaw),
                 outcome_raw: outcomeRaw,
                 outcome: formatMigrantOutcome(outcomeRaw),
+                ward_raw: wardRaw,
                 ward: formatMigrantCleanVal(wardRaw),
+                nation_raw: nationRaw,
                 nation: formatMigrantCleanVal(nationRaw),
+                sex_raw: sexRaw,
                 sex: formatMigrantCleanVal(sexRaw),
+                hiv_raw: hivRaw,
                 hiv: formatMigrantCleanVal(hivRaw),
                 _hasIdentity: Boolean(autoNum || tno || hn || fullName)
             };
@@ -3061,7 +3076,7 @@ window.parseMigrantSheetJSONP = function(response, showLoadedBanner = false) {
         if (banner) {
             if (showLoadedBanner) {
                 banner.style.display = 'flex';
-                banner.innerHTML = `<span>✅ อัปเดตข้อมูลชีต <strong>Tb_Migrant</strong> เรียบร้อยแล้ว (${migrantRawData.length.toLocaleString()} ราย)</span>`;
+                banner.innerHTML = `<span>✅ อัปเดตข้อมูลชีต <strong>TB_Migrant</strong> เรียบร้อยแล้ว (${migrantRawData.length.toLocaleString()} ราย)</span>`;
                 setTimeout(() => { banner.style.display = 'none'; }, 3500);
             } else {
                 banner.style.display = 'none';
@@ -3070,6 +3085,10 @@ window.parseMigrantSheetJSONP = function(response, showLoadedBanner = false) {
 
         if (activeDatasetTab === 'migrant') {
             applyMigrantSearch();
+        }
+        const allModal = document.getElementById('migrantAllRecordsModal');
+        if (allModal && allModal.style.display === 'flex') {
+            renderAllMigrantRecordsTable();
         }
     } catch (err) {
         console.error('parseMigrantSheetJSONP error:', err);
@@ -3125,14 +3144,14 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
         return counts[b] - counts[a];
     });
 
-    const vibrantPalette = ['#d46a7e', '#10b981', '#e08e45', '#5b8def', '#9b6bcc', '#14b8a6', '#e25b6c', '#8b7355'];
+    const vibrantPalette = ['#10b981', '#14b8a6', '#f59e0b', '#38bdf8', '#a855f7', '#f43f5e', '#84cc16', '#06b6d4'];
     const getColorForKey = (key, idx) => {
-        if (key === 'ไม่ระบุ') return '#c5aba5';
-        if (key.startsWith('ONTX')) return '#0d9488';
+        if (key === 'ไม่ระบุ') return '#4b6b5f';
+        if (key.startsWith('ONTX')) return '#14b8a6';
         if (key.startsWith('Complete') || key.startsWith('Cured')) return '#10b981';
-        if (key.startsWith('LTF')) return '#e08e45';
-        if (key.startsWith('Died') || key.startsWith('Fail')) return '#dc2626';
-        if (key.startsWith('TOUT')) return '#9b6bcc';
+        if (key.startsWith('LTF')) return '#f59e0b';
+        if (key.startsWith('Died') || key.startsWith('Fail')) return '#ef4444';
+        if (key.startsWith('TOUT')) return '#a855f7';
         return vibrantPalette[idx % vibrantPalette.length];
     };
 
@@ -3142,11 +3161,11 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
         if (total === 0) {
             createOrUpdateChart(canvasId, chartType === 'bar' ? 'bar' : 'doughnut', {
                 labels: ['ไม่พบข้อมูล'],
-                datasets: [{ data: chartType === 'bar' ? [0] : [1], backgroundColor: ['#dfcac4'], borderWidth: 0 }]
+                datasets: [{ data: chartType === 'bar' ? [0] : [1], backgroundColor: ['#335246'], borderWidth: 0 }]
             }, {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { display: chartType !== 'bar', position: 'bottom', labels: { color: '#7d5c58' } } }
+                plugins: { legend: { display: chartType !== 'bar', position: 'bottom', labels: { color: '#9ec5b5' } } }
             });
         } else {
             const isBar = chartType === 'bar';
@@ -3167,7 +3186,7 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
                         labels: {
                             padding: 12,
                             font: { size: 11.5, weight: '500' },
-                            color: '#4a2e2b'
+                            color: '#d1fae5'
                         }
                     },
                     tooltip: {
@@ -3186,12 +3205,12 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
                 options.scales = {
                     x: {
                         grid: { display: false },
-                        ticks: { color: '#4a2e2b', font: { size: 11, weight: '500' }, maxRotation: 28, minRotation: 0 }
+                        ticks: { color: '#d1fae5', font: { size: 11, weight: '500' }, maxRotation: 28, minRotation: 0 }
                     },
                     y: {
                         beginAtZero: true,
-                        grid: { color: 'rgba(180, 135, 128, 0.25)' },
-                        ticks: { precision: 0, color: '#7d5c58', callback: v => v.toLocaleString() + ' คน' }
+                        grid: { color: 'rgba(40, 89, 72, 0.45)' },
+                        ticks: { precision: 0, color: '#9ec5b5', callback: v => v.toLocaleString() + ' คน' }
                     }
                 };
             } else {
@@ -3232,7 +3251,7 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
             <td style="text-align:center; color: var(--text-muted); font-weight:500;">${idx + 1}</td>
             <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${dotColor};margin-right:7px;"></span><strong>${k}</strong></td>
             <td style="text-align:right; font-weight:600;">${cnt.toLocaleString()}</td>
-            <td style="text-align:right; font-weight:600; color:${dotColor === '#c5aba5' ? '#7d5c58' : dotColor};">${pct}%</td>
+            <td style="text-align:right; font-weight:600; color:${dotColor === '#4b6b5f' ? '#9ec5b5' : dotColor};">${pct}%</td>
         </tr>`;
     }).join('');
 
@@ -3241,24 +3260,26 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
             <td style="text-align:center;"><strong>รวม</strong></td>
             <td><strong>รวมทั้งหมด</strong></td>
             <td style="text-align:right; font-weight:700;">${total.toLocaleString()} คน</td>
-            <td style="text-align:right; font-weight:700; color:#b8475e;">100.0%</td>
+            <td style="text-align:right; font-weight:700; color:#34d399;">100.0%</td>
         </tr>`;
     }
 }
 
 // ==========================================================
-// MIGRANT DATA ENTRY MENU + PASSWORD GATE (5116) + FORM SAVE
+// MIGRANT DATA ENTRY MENU + PASSWORD GATE (5116) + FORM SAVE & EDIT
 // ==========================================================
 const MIGRANT_FORM_PASSCODE = '5116';
 let migrantFormUnlocked = false;
+let editingMigrantIndex = null;
+let pendingMigrantAction = { type: 'add' };
 
 function ensureMigrantEntryModalsFallback() {
     // 1. แทนที่ปุ่มเดิมในส่วนหัวและแถบซ้ายด้วยปุ่ม "บันทึกข้อมูล TB_migrant" (กรณี index.html เดิมติดแคช)
     const headerGroup = document.querySelector('.header-buttons-group');
     if (headerGroup && !document.getElementById('btnOpenMigrantEntryHeader')) {
         headerGroup.innerHTML = `
-            <button id="btnOpenMigrantEntryHeader" type="button" class="btn-import-header" title="กรอกรหัสผ่านเพื่อบันทึกข้อมูลผู้ป่วยต่างด้าว (Tb_Migrant)">
-                <span class="icon">📝</span> บันทึกข้อมูล TB_migrant
+            <button id="btnOpenMigrantEntryHeader" type="button" class="btn-import-header" title="กรอกรหัสผ่านเพื่อบันทึกข้อมูลผู้ป่วยต่างด้าว (TB_Migrant)">
+                <span class="icon">📝</span> บันทึกข้อมูล TB_Migrant
             </button>
         `;
     }
@@ -3266,7 +3287,7 @@ function ensureMigrantEntryModalsFallback() {
     if (importGroup && (document.getElementById('btnOpenSheetSettingsSidebar') || document.getElementById('btnClearAllSidebar'))) {
         importGroup.innerHTML = `
             <button id="btnOpenMigrantEntrySidebar" type="button" class="btn-import-sidebar">
-                <span class="icon">📝</span> บันทึกข้อมูล TB_migrant
+                <span class="icon">📝</span> บันทึกข้อมูล TB_Migrant
             </button>
         `;
     }
@@ -3275,16 +3296,27 @@ function ensureMigrantEntryModalsFallback() {
     const oldDivider = document.querySelector('.tabs-bar-divider');
     if (oldDivider) oldDivider.remove();
 
-    // 2. ปุ่มบนแถบเครื่องมือในหน้าต่างผู้ป่วยต่างด้าว
+    // 2. ปุ่มบนแถบเครื่องมือในหน้าต่างผู้ป่วยต่างด้าว (แสดงข้อมูลทั้งหมด + บันทึกข้อมูลใหม่)
     const toolbar = document.querySelector('#migrantDashboardView .migrant-toolbar');
-    if (toolbar && !document.getElementById('btnOpenMigrantEntryToolbar')) {
-        const btnT = document.createElement('button');
-        btnT.type = 'button';
-        btnT.id = 'btnOpenMigrantEntryToolbar';
-        btnT.className = 'btn-migrant-add';
-        btnT.style.cssText = 'padding:7px 14px;font-size:13px;background:linear-gradient(135deg,#d46a7e,#be5368);color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer;';
-        btnT.textContent = '📝 บันทึกข้อมูลใหม่';
-        toolbar.prepend(btnT);
+    if (toolbar) {
+        if (!document.getElementById('btnOpenMigrantEntryToolbar')) {
+            const btnT = document.createElement('button');
+            btnT.type = 'button';
+            btnT.id = 'btnOpenMigrantEntryToolbar';
+            btnT.className = 'btn-migrant-add';
+            btnT.style.cssText = 'padding:7px 14px;font-size:13px;';
+            btnT.textContent = '📝 บันทึกข้อมูลใหม่';
+            toolbar.prepend(btnT);
+        }
+        if (!document.getElementById('btnShowAllMigrantRecords')) {
+            const btnAll = document.createElement('button');
+            btnAll.type = 'button';
+            btnAll.id = 'btnShowAllMigrantRecords';
+            btnAll.className = 'btn-secondary';
+            btnAll.style.cssText = 'padding:7px 14px;font-size:13px;';
+            btnAll.textContent = '📋 แสดงข้อมูลทั้งหมด';
+            toolbar.prepend(btnAll);
+        }
     }
 
     // 3. หน้าต่างรหัสผ่านและฟอร์มบันทึกข้อมูล หาก index.html เดิมติดแคช
@@ -3298,7 +3330,7 @@ function ensureMigrantEntryModalsFallback() {
                 <div class="modal-header"><h3>🔒 ยืนยันรหัสผ่านก่อนบันทึกข้อมูล</h3><button type="button" id="closeMigrantPasswordModal" class="modal-close">&times;</button></div>
                 <form id="migrantPasswordForm" autocomplete="off">
                     <div class="modal-body">
-                        <p style="margin-bottom:14px;font-size:13.5px;color:var(--text-muted);">กรุณากรอกรหัสผ่านเพื่อเปิดแบบฟอร์มบันทึกข้อมูลผู้ป่วยต่างด้าว (<code>Tb_Migrant</code>)</p>
+                        <p style="margin-bottom:14px;font-size:13.5px;color:var(--text-muted);">กรุณากรอกรหัสผ่านเพื่อเปิดแบบฟอร์มบันทึกข้อมูลผู้ป่วยต่างด้าว (<code>TB_Migrant</code>)</p>
                         <label for="inputMigrantPassword" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">รหัสผ่าน (Password):</label>
                         <input type="password" id="inputMigrantPassword" class="filter-input" inputmode="numeric" placeholder="••••" autocomplete="new-password" style="width:100%;font-size:18px;letter-spacing:4px;text-align:center;">
                         <div id="migrantPasswordError" class="migrant-pw-error" style="display:none;margin-top:12px;padding:10px;border-radius:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.45);color:#ef4444;font-weight:600;text-align:center;">❌ รหัสผ่านไม่ถูกต้อง ไม่สามารถเปิดแบบฟอร์มได้</div>
@@ -3319,7 +3351,7 @@ function ensureMigrantEntryModalsFallback() {
         fmWrap.style.display = 'none';
         fmWrap.innerHTML = `
             <div class="modal-card migrant-form-modal-card" style="max-width:660px;">
-                <div class="modal-header"><h3>📝 แบบฟอร์มบันทึกข้อมูลผู้ป่วยต่างด้าว (Tb_Migrant)</h3><button type="button" id="closeMigrantFormModal" class="modal-close">&times;</button></div>
+                <div class="modal-header"><h3>📝 แบบฟอร์มบันทึกข้อมูลผู้ป่วยต่างด้าว (TB_Migrant)</h3><button type="button" id="closeMigrantFormModal" class="modal-close">&times;</button></div>
                 <form id="migrantEntryForm" autocomplete="off">
                     <div class="modal-body" style="max-height:72vh;overflow-y:auto;">
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;">
@@ -3328,7 +3360,7 @@ function ensureMigrantEntryModalsFallback() {
                             <div><label style="font-size:12.5px;font-weight:600;">เลขทะเบียน (Tno.) *</label><input type="text" id="migInputTno" class="filter-input" placeholder="เช่น ต.28/69" style="width:100%;margin-top:4px;"></div>
                             <div><label style="font-size:12.5px;font-weight:600;">HN *</label><input type="text" id="migInputHn" class="filter-input" placeholder="เช่น 1978837" style="width:100%;margin-top:4px;"></div>
                             <div style="grid-column:1/-1;"><label style="font-size:12.5px;font-weight:600;">ชื่อ - นามสกุล (Name_Lastname) *</label><input type="text" id="migInputName" class="filter-input" style="width:100%;margin-top:4px;"></div>
-                            <div><label style="font-size:12.5px;font-weight:600;">ตำแหน่งวัณโรค (Tb_Site)</label><input type="text" id="migInputTbSite" class="filter-input" placeholder="เช่น 0 หรือ 1" style="width:100%;margin-top:4px;"></div>
+                            <div><label style="font-size:12.5px;font-weight:600;">ตำแหน่งวัณโรค (TB_Site)</label><input type="text" id="migInputTbSite" class="filter-input" placeholder="เช่น 0 หรือ 1" style="width:100%;margin-top:4px;"></div>
                             <div><label style="font-size:12.5px;font-weight:600;">ผลการรักษา (Outcome)</label><input type="text" id="migInputOutcome" class="filter-input" placeholder="เช่น ONTX, Complete, LTF" style="width:100%;margin-top:4px;"></div>
                             <div><label style="font-size:12.5px;font-weight:600;">แผนก (Ward)</label><input type="text" id="migInputWard" class="filter-input" placeholder="เช่น OPD / IPD" style="width:100%;margin-top:4px;"></div>
                             <div><label style="font-size:12.5px;font-weight:600;">สัญชาติ (Nation)</label><input type="text" id="migInputNation" class="filter-input" placeholder="เช่น พม่า, ลาว" style="width:100%;margin-top:4px;"></div>
@@ -3359,8 +3391,9 @@ function getNextMigrantAutoNum() {
     return Math.max(maxN, migrantRawData.length) + 1;
 }
 
-function requestOpenMigrantForm() {
+function requestOpenMigrantForm(actionObj = { type: 'add' }) {
     // ล็อกฟอร์มไว้เสมอจนกว่าจะกรอกรหัสผ่าน 5116 ถูกต้อง
+    pendingMigrantAction = actionObj || { type: 'add' };
     migrantFormUnlocked = false;
     const fmModal = document.getElementById('migrantFormModal');
     if (fmModal) fmModal.style.display = 'none';
@@ -3372,6 +3405,7 @@ function requestOpenMigrantForm() {
     if (pwInput) pwInput.value = '';
     if (pwErr) pwErr.style.display = 'none';
     if (pwModal) {
+        pwModal.style.zIndex = '10040';
         pwModal.style.display = 'flex';
         setTimeout(() => {
             if (pwInput && pwInput.focus) pwInput.focus();
@@ -3384,10 +3418,42 @@ function openUnlockedMigrantForm() {
 
     const fmModal = document.getElementById('migrantFormModal');
     if (!fmModal) return;
+    fmModal.style.zIndex = '10010';
 
-    resetMigrantEntryFields();
+    const titleEl = fmModal.querySelector('.modal-header h3');
+    const submitBtn = document.getElementById('submitMigrantFormBtn');
     const statusEl = document.getElementById('migrantFormStatus');
     if (statusEl) statusEl.style.display = 'none';
+
+    if (pendingMigrantAction && pendingMigrantAction.type === 'edit' && typeof pendingMigrantAction.index === 'number') {
+        const idx = pendingMigrantAction.index;
+        const rec = migrantRawData[idx];
+        if (!rec) return;
+        editingMigrantIndex = idx;
+        if (titleEl) titleEl.textContent = '✏️ แก้ไขข้อมูลผู้ป่วยต่างด้าว (TB_Migrant)';
+        if (submitBtn) submitBtn.textContent = '💾 บันทึกการแก้ไข';
+
+        const setVal = (id, v) => {
+            const el = document.getElementById(id);
+            if (el) el.value = (v && v !== '-' && v !== 'ไม่ระบุ') ? v : '';
+        };
+        setVal('migInputAutoNum', rec.seq);
+        setVal('migInputDateRx', rec.date_rx_raw !== undefined ? rec.date_rx_raw : rec.date_rx);
+        setVal('migInputTno', rec.tno_raw !== undefined ? rec.tno_raw : rec.tno);
+        setVal('migInputHn', rec.hn_raw !== undefined ? rec.hn_raw : rec.hn);
+        setVal('migInputName', rec.name_raw !== undefined ? rec.name_raw : rec.name);
+        setVal('migInputTbSite', rec.tb_site_raw !== undefined ? rec.tb_site_raw : rec.tb_site);
+        setVal('migInputOutcome', rec.outcome_raw !== undefined ? rec.outcome_raw : rec.outcome);
+        setVal('migInputWard', rec.ward_raw !== undefined ? rec.ward_raw : rec.ward);
+        setVal('migInputNation', rec.nation_raw !== undefined ? rec.nation_raw : rec.nation);
+        setVal('migInputSex', rec.sex_raw !== undefined ? rec.sex_raw : rec.sex);
+        setVal('migInputHiv', rec.hiv_raw !== undefined ? rec.hiv_raw : rec.hiv);
+    } else {
+        editingMigrantIndex = null;
+        if (titleEl) titleEl.textContent = '📝 แบบฟอร์มบันทึกข้อมูลผู้ป่วยต่างด้าว (TB_Migrant)';
+        if (submitBtn) submitBtn.textContent = '💾 บันทึกข้อมูล';
+        resetMigrantEntryFields();
+    }
 
     fmModal.style.display = 'flex';
     setTimeout(() => {
@@ -3400,7 +3466,7 @@ function resetMigrantEntryFields() {
     const autoEl = document.getElementById('migInputAutoNum');
     const dateEl = document.getElementById('migInputDateRx');
     if (autoEl) autoEl.value = String(getNextMigrantAutoNum());
-    if (dateEl && !dateEl.value) {
+    if (dateEl) {
         const now = new Date();
         const yyyy = now.getFullYear();
         const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -3415,9 +3481,109 @@ function resetMigrantEntryFields() {
 }
 
 function closeMigrantFormSafely() {
-    migrantFormUnlocked = false; // ปิดฟอร์มแล้วต้องใส่รหัสผ่านใหม่ทุกครั้งเมื่อกดเปิดอีกครั้ง
+    editingMigrantIndex = null;
+    pendingMigrantAction = { type: 'add' };
     const fmModal = document.getElementById('migrantFormModal');
     if (fmModal) fmModal.style.display = 'none';
+    // หากหน้าต่างแสดงข้อมูลทั้งหมดยังเปิดอยู่ ให้คงสิทธิ์ปลดล็อกไว้เพื่อแก้ไขรายการอื่นต่อได้ทันที
+    const allModal = document.getElementById('migrantAllRecordsModal');
+    if (!allModal || allModal.style.display !== 'flex') {
+        migrantFormUnlocked = false;
+    }
+}
+
+function openAllMigrantRecordsModal() {
+    if (!migrantFormUnlocked) {
+        requestOpenMigrantForm({ type: 'all' });
+        return;
+    }
+    const modal = document.getElementById('migrantAllRecordsModal');
+    const searchEl = document.getElementById('migrantAllSearchInput');
+    if (searchEl) searchEl.value = '';
+    renderAllMigrantRecordsTable();
+    if (modal) {
+        modal.style.zIndex = '9990';
+        modal.style.display = 'flex';
+    }
+}
+
+function closeAllMigrantRecordsModal() {
+    migrantFormUnlocked = false; // ปิดหน้าต่างแสดงข้อมูลทั้งหมดแล้วต้องใส่รหัสผ่านใหม่เมื่อเปิดอีกครั้ง
+    const modal = document.getElementById('migrantAllRecordsModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function renderAllMigrantRecordsTable() {
+    const tbody = document.getElementById('migrantAllTbody');
+    const countLabel = document.getElementById('migrantAllCountLabel');
+    const searchEl = document.getElementById('migrantAllSearchInput');
+    if (!tbody) return;
+
+    const term = searchEl ? searchEl.value.toLowerCase().trim() : '';
+    const indexedRows = migrantRawData
+        .map((r, idx) => ({ r, idx }))
+        .filter(({ r }) => {
+            if (!term) return true;
+            return (
+                r.seq.toLowerCase().includes(term) ||
+                r.tno.toLowerCase().includes(term) ||
+                r.hn.toLowerCase().includes(term) ||
+                r.name.toLowerCase().includes(term) ||
+                r.tb_site.toLowerCase().includes(term) ||
+                r.outcome.toLowerCase().includes(term) ||
+                r.ward.toLowerCase().includes(term) ||
+                r.nation.toLowerCase().includes(term) ||
+                r.sex.toLowerCase().includes(term) ||
+                r.hiv.toLowerCase().includes(term)
+            );
+        });
+
+    if (countLabel) {
+        countLabel.textContent = `ทั้งหมด ${indexedRows.length.toLocaleString()} / ${migrantRawData.length.toLocaleString()} รายการ`;
+    }
+
+    if (indexedRows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; padding: 28px; color: var(--text-muted);">ไม่พบข้อมูลที่ตรงกับคำค้นหา</td></tr>';
+        return;
+    }
+
+    const muted = (v) => {
+        const safe = escapeHtml(v || '-');
+        return (!v || v === '-' || v === 'ไม่ระบุ') ? `<span style="opacity:0.55;">${safe}</span>` : safe;
+    };
+
+    tbody.innerHTML = indexedRows.map(({ r, idx }) => `
+        <tr>
+            <td style="text-align:center;color:var(--text-muted);">${escapeHtml(r.seq || (idx + 1))}</td>
+            <td><strong>${muted(r.tno)}</strong></td>
+            <td><strong>${muted(r.hn)}</strong></td>
+            <td>${muted(r.name)}</td>
+            <td>${muted(r.date_rx)}</td>
+            <td>${muted(r.tb_site)}</td>
+            <td>${muted(r.outcome)}</td>
+            <td>${muted(r.ward)}</td>
+            <td>${muted(r.nation)}</td>
+            <td>${muted(r.sex)}</td>
+            <td>${muted(r.hiv)}</td>
+            <td style="text-align:center;">
+                <button type="button" class="btn-edit-row" data-mig-edit-idx="${idx}">✏️ แก้ไข</button>
+            </td>
+        </tr>
+    `).join('');
+
+    tbody.querySelectorAll('.btn-edit-row').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const idx = parseInt(btn.getAttribute('data-mig-edit-idx'), 10);
+            if (!isNaN(idx)) {
+                pendingMigrantAction = { type: 'edit', index: idx };
+                if (migrantFormUnlocked) {
+                    openUnlockedMigrantForm();
+                } else {
+                    requestOpenMigrantForm({ type: 'edit', index: idx });
+                }
+            }
+        });
+    });
 }
 
 function setupMigrantEntryFeature() {
@@ -3425,8 +3591,38 @@ function setupMigrantEntryFeature() {
 
     ['btnOpenMigrantEntryHeader', 'btnOpenMigrantEntryToolbar', 'btnOpenMigrantEntrySidebar'].forEach(id => {
         const btn = document.getElementById(id);
-        if (btn) btn.addEventListener('click', requestOpenMigrantForm);
+        if (btn) btn.addEventListener('click', () => requestOpenMigrantForm({ type: 'add' }));
     });
+
+    ['btnShowAllMigrantRecords', 'btnShowAllMigrantSidebar'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.addEventListener('click', () => requestOpenMigrantForm({ type: 'all' }));
+    });
+
+    const allModal = document.getElementById('migrantAllRecordsModal');
+    const closeAllBtn = document.getElementById('closeMigrantAllModal');
+    const closeAllFooterBtn = document.getElementById('closeMigrantAllFooterBtn');
+    const allSearchEl = document.getElementById('migrantAllSearchInput');
+    const addFromAllBtn = document.getElementById('btnAddFromAllModal');
+
+    if (closeAllBtn) closeAllBtn.addEventListener('click', closeAllMigrantRecordsModal);
+    if (closeAllFooterBtn) closeAllFooterBtn.addEventListener('click', closeAllMigrantRecordsModal);
+    if (allModal) {
+        allModal.addEventListener('click', e => {
+            if (e.target === allModal) closeAllMigrantRecordsModal();
+        });
+    }
+    if (allSearchEl) allSearchEl.addEventListener('input', renderAllMigrantRecordsTable);
+    if (addFromAllBtn) {
+        addFromAllBtn.addEventListener('click', () => {
+            pendingMigrantAction = { type: 'add' };
+            if (migrantFormUnlocked) {
+                openUnlockedMigrantForm();
+            } else {
+                requestOpenMigrantForm({ type: 'add' });
+            }
+        });
+    }
 
     const pwModal = document.getElementById('migrantPasswordModal');
     const pwForm = document.getElementById('migrantPasswordForm');
@@ -3473,12 +3669,16 @@ function setupMigrantEntryFeature() {
                 return;
             }
 
-            // รหัสผ่าน 5116 ถูกต้อง -> ปิดหน้าต่างรหัสผ่านและเปิดฟอร์มบันทึกข้อมูล
+            // รหัสผ่าน 5116 ถูกต้อง -> ปิดหน้าต่างรหัสผ่านและเปิดหน้าที่ร้องขอ
             migrantFormUnlocked = true;
             if (pwInput) pwInput.value = '';
             if (pwErr) pwErr.style.display = 'none';
             if (pwModal) pwModal.style.display = 'none';
-            openUnlockedMigrantForm();
+            if (pendingMigrantAction && pendingMigrantAction.type === 'all') {
+                openAllMigrantRecordsModal();
+            } else {
+                openUnlockedMigrantForm();
+            }
         });
     }
 
@@ -3507,6 +3707,19 @@ function setupMigrantEntryFeature() {
     if (fmForm) {
         fmForm.addEventListener('submit', handleSaveMigrantRecord);
     }
+
+    // กด Escape เพื่อปิดหน้าต่าง Modal บนสุดอย่างปลอดภัย
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape') return;
+        const pw = document.getElementById('migrantPasswordModal');
+        const st = document.getElementById('sheetSettingsModal');
+        const fm = document.getElementById('migrantFormModal');
+        const al = document.getElementById('migrantAllRecordsModal');
+        if (pw && pw.style.display === 'flex') { closePwModal(); return; }
+        if (st && st.style.display === 'flex') { st.style.display = 'none'; return; }
+        if (fm && fm.style.display === 'flex') { closeMigrantFormSafely(); return; }
+        if (al && al.style.display === 'flex') { closeAllMigrantRecordsModal(); }
+    });
 }
 
 async function handleSaveMigrantRecord(e) {
@@ -3521,7 +3734,9 @@ async function handleSaveMigrantRecord(e) {
         return el ? String(el.value || '').trim() : '';
     };
 
-    const autoNum = getVal('migInputAutoNum') || String(getNextMigrantAutoNum());
+    const isEditMode = editingMigrantIndex !== null && migrantRawData[editingMigrantIndex];
+    const existingRec = isEditMode ? migrantRawData[editingMigrantIndex] : null;
+    const autoNum = getVal('migInputAutoNum') || (isEditMode ? existingRec.seq : String(getNextMigrantAutoNum()));
     const dateRx = getVal('migInputDateRx');
     const tno = getVal('migInputTno');
     const hn = getVal('migInputHn');
@@ -3562,45 +3777,80 @@ async function handleSaveMigrantRecord(e) {
 
     // 2. อัปเดตเข้าแดชบอร์ดทันที
     const localRecord = {
+        _sheetRow: existingRec ? existingRec._sheetRow : (migrantRawData.length + 2),
         seq: autoNum,
+        date_rx_raw: dateRx,
         date_rx: dateRx ? formatDateValue(dateRx) : '-',
+        tno_raw: tno,
         tno: tno || '-',
+        hn_raw: hn,
         hn: hn || '-',
+        name_raw: fullName,
         name: fullName || '-',
         tb_site_raw: tbSite,
         tb_site: formatMigrantSite(tbSite),
         outcome_raw: outcome,
         outcome: formatMigrantOutcome(outcome),
+        ward_raw: ward,
         ward: formatMigrantCleanVal(ward),
+        nation_raw: nation,
         nation: formatMigrantCleanVal(nation),
+        sex_raw: sex,
         sex: formatMigrantCleanVal(sex),
+        hiv_raw: hiv,
         hiv: formatMigrantCleanVal(hiv),
         _hasIdentity: true
     };
 
-    migrantRawData.push(localRecord);
+    if (isEditMode) {
+        migrantRawData[editingMigrantIndex] = localRecord;
+    } else {
+        migrantRawData.push(localRecord);
+    }
     migrantFilteredData = [...migrantRawData];
-    switchDatasetTab('migrant');
+    updateSummaryCards();
+    if (activeDatasetTab === 'migrant') {
+        updateMigrantDashboard();
+    } else {
+        switchDatasetTab('migrant');
+    }
+    renderAllMigrantRecordsTable();
 
     // 3. ส่งบันทึกลง Google Sheet (ชีต Tb_Migrant)
     if (submitBtn) submitBtn.disabled = true;
+
+    const apiPayload = isEditMode
+        ? {
+            action: 'update_migrant',
+            sheetName: 'Tb_Migrant',
+            rowIndex: existingRec._sheetRow,
+            matchKey: {
+                'Auto_num': existingRec.seq,
+                'Tno.': existingRec.tno_raw !== undefined ? existingRec.tno_raw : existingRec.tno,
+                'HN': existingRec.hn_raw !== undefined ? existingRec.hn_raw : existingRec.hn
+            },
+            record: sheetRecord
+        }
+        : {
+            action: 'add_migrant',
+            sheetName: 'Tb_Migrant',
+            record: sheetRecord
+        };
 
     if (GOOGLE_SCRIPT_WEBAPP_URL) {
         if (statusEl) {
             statusEl.style.display = 'block';
             statusEl.className = 'sync-banner syncing';
-            statusEl.innerHTML = '⏳ กำลังบันทึกข้อมูลลงชีต <strong>Tb_Migrant</strong> ใน Google Sheet...';
+            statusEl.innerHTML = isEditMode
+                ? '⏳ กำลังบันทึกการแก้ไขลงชีต <strong>TB_Migrant</strong> ใน Google Sheet...'
+                : '⏳ กำลังบันทึกข้อมูลลงชีต <strong>TB_Migrant</strong> ใน Google Sheet...';
         }
         try {
             await fetch(GOOGLE_SCRIPT_WEBAPP_URL, {
                 method: 'POST',
                 mode: 'no-cors',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({
-                    action: 'add_migrant',
-                    sheetName: 'Tb_Migrant',
-                    record: sheetRecord
-                })
+                body: JSON.stringify(apiPayload)
             });
 
             if (statusEl) {
@@ -3608,17 +3858,21 @@ async function handleSaveMigrantRecord(e) {
                 statusEl.className = 'sync-banner success';
                 statusEl.style.color = '#065f46';
                 statusEl.style.backgroundColor = 'rgba(16, 185, 129, 0.16)';
-                statusEl.innerHTML = `✅ <strong>บันทึกข้อมูลผู้ป่วย (${tno || hn || fullName}) ลงชีต Tb_Migrant เรียบร้อยแล้ว!</strong><br><span style="font-size:12px;">กราฟทั้ง 6 หมวดได้รับการอัปเดตทันที สามารถกรอกรายถัดไปต่อได้เลย</span>`;
+                statusEl.innerHTML = isEditMode
+                    ? `✅ <strong>แก้ไขข้อมูลผู้ป่วย (${tno || hn || fullName}) ในชีต TB_Migrant เรียบร้อยแล้ว!</strong>`
+                    : `✅ <strong>บันทึกข้อมูลผู้ป่วย (${tno || hn || fullName}) ลงชีต TB_Migrant เรียบร้อยแล้ว!</strong><br><span style="font-size:12px;">กราฟทั้ง 6 หมวดได้รับการอัปเดตทันที สามารถกรอกรายถัดไปต่อได้เลย</span>`;
             }
 
             const banner = document.getElementById('migrantStatusBanner');
             if (banner) {
                 banner.style.display = 'flex';
-                banner.innerHTML = `<span>✅ บันทึกข้อมูลใหม่ลงชีต <strong>Tb_Migrant</strong> สำเร็จ (รวม ${migrantRawData.length.toLocaleString()} ราย)</span>`;
+                banner.innerHTML = isEditMode
+                    ? `<span>✅ อัปเดตข้อมูล (${tno || hn || fullName}) ในชีต <strong>TB_Migrant</strong> สำเร็จ</span>`
+                    : `<span>✅ บันทึกข้อมูลใหม่ลงชีต <strong>TB_Migrant</strong> สำเร็จ (รวม ${migrantRawData.length.toLocaleString()} ราย)</span>`;
                 setTimeout(() => { banner.style.display = 'none'; }, 4000);
             }
 
-            resetMigrantEntryFields();
+            if (!isEditMode) resetMigrantEntryFields();
         } catch (err) {
             console.error('Save Migrant to Google Sheet Error:', err);
             if (statusEl) {
@@ -3636,8 +3890,8 @@ async function handleSaveMigrantRecord(e) {
             statusEl.className = 'sync-banner warning';
             statusEl.style.color = '#92400e';
             statusEl.innerHTML = `
-                ⚠️ <strong>อัปเดตกราฟบนหน้าจอแล้ว (${tno || hn || fullName}) แต่ยังไม่ได้เชื่อมต่อ Web App URL</strong><br>
-                <span style="font-size:12px;">หากต้องการให้บันทึกลง Google Sheet (ชีต <code>Tb_Migrant</code>) ถาวร กรุณานำโค้ด <code>google_apps_script.js</code> เวอร์ชันใหม่ไป Deploy แล้วใส่ Web App URL</span><br>
+                ⚠️ <strong>${isEditMode ? 'อัปเดตข้อมูลบนหน้าจอแล้ว' : 'อัปเดตกราฟบนหน้าจอแล้ว'} (${tno || hn || fullName}) แต่ยังไม่ได้เชื่อมต่อ Web App URL</strong><br>
+                <span style="font-size:12px;">หากต้องการให้บันทึกลง Google Sheet (ชีต <code>TB_Migrant</code>) ถาวร กรุณานำโค้ด <code>google_apps_script.js</code> เวอร์ชันใหม่ไป Deploy แล้วใส่ Web App URL</span><br>
                 <button type="button" id="btnConfigSheetFromMigrantForm" class="btn-configure-sheet" style="margin-top:8px;">⚙️ ตั้งค่าเชื่อมต่อ Google Sheet</button>
             `;
             const cfgBtn = document.getElementById('btnConfigSheetFromMigrantForm');
@@ -3650,6 +3904,6 @@ async function handleSaveMigrantRecord(e) {
                 });
             }
         }
-        resetMigrantEntryFields();
+        if (!isEditMode) resetMigrantEntryFields();
     }
 }

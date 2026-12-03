@@ -5,7 +5,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>รายงานข้อมูลการขึ้นทะเบียนผู้ป่วยวัณโรค (TB) | โรงพยาบาลเชียงรายประชานุเคราะห์</title>
-    <link rel="stylesheet" href="style.css?v=39">
+    <link rel="stylesheet" href="style.css?v=42">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -21,10 +21,12 @@
         <aside class="sidebar">
             <div class="logo">
                 <h2>TB Registry</h2>
-                <span style="font-size: 11.5px; color: #94a3b8; display: block; margin-top: 3px; font-weight: 500;">รพ.เชียงรายประชานุเคราะห์</span>
+                <span class="logo-subtitle">รพ.เชียงรายประชานุเคราะห์</span>
             </div>
             <div class="filters">
-                <h3>Filters</h3>
+                <div class="sidebar-section-header">
+                    <h3>🔍 ตัวกรองข้อมูล (Filters)</h3>
+                </div>
                 
                 <div class="filter-group date-filter-group">
                     <div class="filter-header-row">
@@ -68,37 +70,45 @@
                     <div id="dateFilterInfo" class="date-filter-info"></div>
                 </div>
 
-                <div class="filter-group">
-                    <label for="opdFilter">OPD</label>
-                    <select id="opdFilter" class="filter-input">
-                        <option value="all">All OPDs</option>
-                    </select>
-                </div>
+                <div class="sidebar-filter-card">
+                    <div class="filter-group">
+                        <label for="opdFilter">🏥 แผนก (OPD / IPD)</label>
+                        <select id="opdFilter" class="filter-input">
+                            <option value="all">ทั้งหมด (All OPDs)</option>
+                        </select>
+                    </div>
 
-                <div class="filter-group">
-                    <label for="nationFilter">Nationality</label>
-                    <select id="nationFilter" class="filter-input">
-                        <option value="all">All Nationalities</option>
-                    </select>
-                </div>
+                    <div class="filter-group">
+                        <label for="nationFilter">🏳️ สัญชาติ (Nationality)</label>
+                        <select id="nationFilter" class="filter-input">
+                            <option value="all">ทั้งหมด (All Nationalities)</option>
+                        </select>
+                    </div>
 
-                <div class="filter-group">
-                    <label for="riskGroupFilter">Risk Group</label>
-                    <select id="riskGroupFilter" class="filter-input">
-                        <option value="all">All Risk Groups</option>
-                    </select>
-                </div>
+                    <div class="filter-group">
+                        <label for="riskGroupFilter">⚠️ กลุ่มเสี่ยง (Risk Group)</label>
+                        <select id="riskGroupFilter" class="filter-input">
+                            <option value="all">ทั้งหมด (All Risk Groups)</option>
+                        </select>
+                    </div>
 
-                <button id="applyFilters" class="btn-primary btn-process">
-                    <span class="icon">📊</span> ประมวลรายงาน
-                </button>
-                <button id="resetFilters" class="btn-secondary" style="margin-top: 8px; width: 100%;">
-                    <span class="icon">🔄</span> รีเซ็ต (Reset)
-                </button>
+                    <div class="sidebar-action-stack">
+                        <button id="applyFilters" class="btn-primary btn-process">
+                            <span class="icon">📊</span> ประมวลรายงาน
+                        </button>
+                        <button id="resetFilters" class="btn-secondary btn-reset-sidebar">
+                            <span class="icon">🔄</span> รีเซ็ต (Reset)
+                        </button>
+                    </div>
+                </div>
 
                 <div class="filter-group import-group">
+                    <div class="sidebar-migrant-title">🌏 จัดการข้อมูล TB_Migrant</div>
                     <button id="btnOpenMigrantEntrySidebar" type="button" class="btn-import-sidebar">
-                        <span class="icon">📝</span> บันทึกข้อมูล TB_migrant
+                        <span class="icon">📝</span> บันทึกข้อมูล TB_Migrant
+                    </button>
+                    <button id="btnShowAllMigrantSidebar" type="button" class="btn-sidebar-outline">
+                        <span class="icon">📋</span> แสดงข้อมูลทั้งหมด
                     </button>
                 </div>
             </div>
@@ -131,15 +141,15 @@
 
                         <!-- Action Buttons Group -->
                         <div class="header-buttons-group">
-                            <button id="btnOpenMigrantEntryHeader" type="button" class="btn-import-header" title="กรอกรหัสผ่านเพื่อบันทึกข้อมูลผู้ป่วยต่างด้าว (Tb_Migrant)">
-                                <span class="icon">📝</span> บันทึกข้อมูล TB_migrant
+                            <button id="btnOpenMigrantEntryHeader" type="button" class="btn-import-header" title="กรอกรหัสผ่านเพื่อบันทึกข้อมูลผู้ป่วยต่างด้าว (TB_Migrant)">
+                                <span class="icon">📝</span> บันทึกข้อมูล TB_Migrant
                             </button>
                         </div>
                     </div>
                 </div>
             </header>
 
-            <!-- ปุ่มสลับชุดข้อมูล (Data vs Tb_Migrant) -->
+            <!-- ปุ่มสลับชุดข้อมูล (Data vs TB_Migrant) -->
             <div class="dataset-tabs-bar">
                 <button type="button" id="tabBtnMainData" class="dataset-tab-btn active" data-tab="main">
                     <span class="tab-icon">🏥</span>
@@ -148,7 +158,7 @@
                 </button>
                 <button type="button" id="tabBtnMigrantData" class="dataset-tab-btn" data-tab="migrant">
                     <span class="tab-icon">🌏</span>
-                    <span>ผู้ป่วยต่างด้าว (Tb_Migrant)</span>
+                    <span>ผู้ป่วยต่างด้าว (TB_Migrant)</span>
                     <span id="badgeCountMigrant" class="tab-count-badge">0</span>
                 </button>
             </div>
@@ -565,7 +575,7 @@
             </div><!-- /#mainDashboardView -->
 
             <!-- ========================================================
-                 TAB 2: ผู้ป่วยต่างด้าว (Tb_Migrant)
+                 TAB 2: ผู้ป่วยต่างด้าว (TB_Migrant)
                  ======================================================== -->
             <div id="migrantDashboardView" style="display: none;">
                 <section class="dashboard-group">
@@ -573,11 +583,12 @@
                         <div>
                             <div class="dashboard-group-title">
                                 <span class="group-icon">🌏</span>
-                                <span>รายงานข้อมูลผู้ป่วยวัณโรคต่างด้าว (Tb_Migrant)</span>
+                                <span>รายงานข้อมูลผู้ป่วยวัณโรคต่างด้าว (TB_Migrant)</span>
                             </div>
                             <div class="dashboard-group-subtitle" style="margin-top: 4px;">สรุปผลการรักษา ตำแหน่งวัณโรค แผนกที่รับรักษา สัญชาติ เพศ และผลตรวจ HIV</div>
                         </div>
                         <div class="migrant-toolbar">
+                            <button type="button" id="btnShowAllMigrantRecords" class="btn-secondary" style="padding: 7px 14px; font-size: 13px;">📋 แสดงข้อมูลทั้งหมด</button>
                             <button type="button" id="btnOpenMigrantEntryToolbar" class="btn-migrant-add" style="padding: 7px 14px; font-size: 13px;">📝 บันทึกข้อมูลใหม่</button>
                             <button type="button" id="btnReloadMigrant" class="btn-secondary" style="padding: 7px 14px; font-size: 12.5px;">🔄 โหลดข้อมูลใหม่</button>
                         </div>
@@ -613,10 +624,10 @@
                             </div>
                         </div>
 
-                        <!-- 2. Tb_Site -->
+                        <!-- 2. TB_Site -->
                         <div class="card chart-card">
                             <div class="card-header-toggle">
-                                <h3>🫁 ตำแหน่งวัณโรค (Tb_Site)</h3>
+                                <h3>🫁 ตำแหน่งวัณโรค (TB_Site)</h3>
                                 <div class="chart-view-toggle">
                                     <button type="button" id="btnMigSiteChart" class="view-toggle-btn active">🍩 กราฟ</button>
                                     <button type="button" id="btnMigSiteTable" class="view-toggle-btn">📋 ตาราง</button>
@@ -629,7 +640,7 @@
                                 <table class="opd-summary-table">
                                     <thead><tr>
                                         <th style="width:45px;text-align:center;">#</th>
-                                        <th>Tb_Site</th>
+                                        <th>TB_Site</th>
                                         <th style="text-align:right;">คน</th>
                                         <th style="text-align:right;">(%)</th>
                                     </tr></thead>
@@ -768,7 +779,7 @@
     </div>
 
     <!-- Sheet Connection Settings Modal -->
-    <div id="sheetSettingsModal" class="modal-overlay" style="display: none;">
+    <div id="sheetSettingsModal" class="modal-overlay modal-layer-settings" style="display: none;">
         <div class="modal-card" style="max-width: 520px;">
             <div class="modal-header">
                 <h3>⚙️ ตั้งค่าบันทึกลง Google Sheet</h3>
@@ -805,8 +816,8 @@
         </div>
     </div>
 
-    <!-- Password Verification Modal for Tb_Migrant Form -->
-    <div id="migrantPasswordModal" class="modal-overlay" style="display: none;">
+    <!-- Password Verification Modal for TB_Migrant Form -->
+    <div id="migrantPasswordModal" class="modal-overlay modal-layer-top" style="display: none;">
         <div class="modal-card" style="max-width: 400px;">
             <div class="modal-header">
                 <h3>🔒 ยืนยันรหัสผ่านก่อนบันทึกข้อมูล</h3>
@@ -815,7 +826,7 @@
             <form id="migrantPasswordForm" autocomplete="off">
                 <div class="modal-body">
                     <p style="margin-bottom: 14px; font-size: 13.5px; line-height: 1.55; color: var(--text-muted);">
-                        กรุณากรอกรหัสผ่านเพื่อเปิดแบบฟอร์มบันทึกข้อมูลผู้ป่วยต่างด้าว (<code>Tb_Migrant</code>)
+                        กรุณากรอกรหัสผ่านเพื่อเปิดแบบฟอร์มบันทึกข้อมูลผู้ป่วยต่างด้าว (<code>TB_Migrant</code>)
                     </p>
                     <div>
                         <label for="inputMigrantPassword" style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">รหัสผ่าน (Password):</label>
@@ -833,11 +844,11 @@
         </div>
     </div>
 
-    <!-- Tb_Migrant Data Entry Form Modal (All 11 Fields) -->
-    <div id="migrantFormModal" class="modal-overlay" style="display: none;">
+    <!-- TB_Migrant Data Entry Form Modal (All 11 Fields) -->
+    <div id="migrantFormModal" class="modal-overlay modal-layer-mid" style="display: none;">
         <div class="modal-card migrant-form-modal-card">
             <div class="modal-header">
-                <h3>📝 แบบฟอร์มบันทึกข้อมูลผู้ป่วยต่างด้าว (Tb_Migrant)</h3>
+                <h3>📝 แบบฟอร์มบันทึกข้อมูลผู้ป่วยต่างด้าว (TB_Migrant)</h3>
                 <button type="button" id="closeMigrantFormModal" class="modal-close">&times;</button>
             </div>
             <form id="migrantEntryForm" autocomplete="off">
@@ -864,8 +875,8 @@
                             <input type="text" id="migInputName" name="Name_Lastname" class="filter-input" placeholder="ระบุชื่อ - นามสกุลผู้ป่วย">
                         </div>
                         <div class="migrant-field">
-                            <label for="migInputTbSite">ตำแหน่งวัณโรค / รหัส (<code>Tb_Site</code>)</label>
-                            <input type="text" id="migInputTbSite" name="Tb_Site" list="listMigTbSite" class="filter-input" placeholder="เช่น 0 หรือ 1">
+                            <label for="migInputTbSite">ตำแหน่งวัณโรค / รหัส (<code>TB_Site</code>)</label>
+                            <input type="text" id="migInputTbSite" name="TB_Site" list="listMigTbSite" class="filter-input" placeholder="เช่น 0 หรือ 1">
                             <datalist id="listMigTbSite">
                                 <option value="0"></option>
                                 <option value="1"></option>
@@ -937,6 +948,45 @@
         </div>
     </div>
 
-    <script src="script.js?v=46"></script>
+    <!-- All Records Modal for TB_Migrant (View All & Edit Any Record) -->
+    <div id="migrantAllRecordsModal" class="modal-overlay modal-layer-base" style="display: none;">
+        <div class="modal-card migrant-all-modal-card">
+            <div class="modal-header">
+                <h3>📋 ข้อมูลผู้ป่วยต่างด้าวทั้งหมด (TB_Migrant)</h3>
+                <button type="button" id="closeMigrantAllModal" class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body migrant-all-body">
+                <div class="migrant-all-controls">
+                    <input type="text" id="migrantAllSearchInput" class="filter-input" placeholder="🔍 ค้นหา Tno., HN, ชื่อ, Outcome, Ward, Nation..." style="flex: 1; min-width: 220px; padding: 8px 12px; font-size: 13px;">
+                    <span id="migrantAllCountLabel" style="font-size: 13px; color: var(--text-muted); font-weight: 600;"></span>
+                    <button type="button" id="btnAddFromAllModal" class="btn-migrant-add" style="padding: 8px 14px; font-size: 12.5px;">📝 เพิ่มข้อมูลใหม่</button>
+                </div>
+                <div class="opd-summary-table-container scrollable-table-container" style="max-height: 62vh;">
+                    <table class="opd-summary-table">
+                        <thead><tr>
+                            <th style="width:55px;text-align:center;">ลำดับ</th>
+                            <th>Tno.</th>
+                            <th>HN</th>
+                            <th>ชื่อ - นามสกุล</th>
+                            <th>Date_rx</th>
+                            <th>TB_Site</th>
+                            <th>Outcome</th>
+                            <th>Ward</th>
+                            <th>Nation</th>
+                            <th>Sex</th>
+                            <th>Hiv</th>
+                            <th style="width:90px;text-align:center;">จัดการ</th>
+                        </tr></thead>
+                        <tbody id="migrantAllTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer" style="display: flex; justify-content: flex-end;">
+                <button type="button" id="closeMigrantAllFooterBtn" class="btn-secondary" style="padding: 9px 18px;">ปิดหน้าต่าง</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js?v=51"></script>
 </body>
 </html>
