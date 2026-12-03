@@ -101,9 +101,19 @@ function extractOpdFromAddr(rawAddr) {
     const str = rawAddr.trim();
     const match = str.match(/(OPD|IPD)[^,\d]+/i);
     if (match) {
-        return match[0].trim();
+        return match[0]
+            .replace(/^(OPD|IPD)\s*/i, (_, prefix) => prefix.toUpperCase() + ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
     }
     return 'ไม่ระบุ OPD';
+}
+
+function getOpdGroup(opdStr) {
+    const s = String(opdStr || '').trim().toUpperCase();
+    if (s.startsWith('OPD')) return 'OPD';
+    if (s.startsWith('IPD')) return 'IPD';
+    return 'UNK';
 }
 
 // Utility function to format dates to YYYY-MM-DD
@@ -311,7 +321,8 @@ function initializeDashboard() {
         setupToggle('btnShowRiskGroupChart', 'btnShowRiskGroupTable', 'riskGroupChartContainer', 'riskGroupTableContainer', updateRiskGroupChart);
         setupToggle('btnShowRiskTypeChart', 'btnShowRiskTypeTable', 'riskTypeChartContainer', 'riskTypeTableContainer', updateRiskTypeChart);
         setupToggle('btnShowAmpurChart', 'btnShowAmpurTable', 'ampurChartContainer', 'ampurTableContainer', updateAmpurChart);
-        setupToggle('btnShowRxChart', 'btnShowRxTable', 'rxResultChartContainer', 'rxResultTableContainer', () => updateCharts());
+        setupToggle('btnShowRxChart', 'btnShowRxTable', 'rxResultChartContainer', 'rxResultTableContainer', () => updateRxResultChart());
+        setupRxResultControls();
         setupToggle('btnShowB24Chart', 'btnShowB24Table', 'b24ResultChartContainer', 'b24ResultTableContainer', () => updateCharts());
         setupToggle('btnShowSummaryChart', 'btnShowSummaryTable', 'summaryChartContainer', 'summaryTableContainer', () => updateCharts());
         setupToggle('btnShowRegisChart', 'btnShowRegisTable', 'regisTypeChartContainer', 'regisTypeTableContainer', () => updateCharts());
@@ -337,6 +348,7 @@ function initFilters() {
     populateSelect('opdFilter', opds);
     populateSelect('nationFilter', nations);
     populateSelect('riskGroupFilter', riskGroups);
+    populateRxDeptSelect(opds);
 
     // กำหนดช่วงวันที่เริ่มต้นและสิ้นสุดของ DATE_REGIS ที่พบในระบบ
     const validDates = rawData
@@ -688,8 +700,8 @@ function updateDashboard() {
     updateTable();
     try {
         updateCharts();
+        updateRxResultTable();
         updateCategoryTable('nation', 'nationTableBody', 'nationTableFoot');
-        updateCategoryTable('rx_result', 'rxResultTableBody', 'rxResultTableFoot');
         updateCategoryTable('b24_result', 'b24ResultTableBody', 'b24ResultTableFoot');
         updateCategoryTable('summary', 'summaryTableBody', 'summaryTableFoot');
         updateCategoryTable('regis_type', 'regisTypeTableBody', 'regisTypeTableFoot');
@@ -1597,10 +1609,8 @@ function updateCharts() {
         }
     });
 
-    // 5. RX_RESULT Chart (ผลการรักษา - Top 5)
-    renderCategoryChart('rxResultChart', 'rx_result', 'bar', [
-        '#10b981', '#06b6d4', '#f59e0b', '#ef4444', '#8b5cf6', '#64748b'
-    ]);
+    // 5. RX_RESULT Chart (ผลการรักษา แยก OPD / IPD หรือตามแผนกย่อย)
+    updateRxResultChart();
 
     // 6. B24_RESULT Chart (ผลตรวจ B24/HIV)
     renderCategoryChart('b24ResultChart', 'b24_result', 'doughnut', [
@@ -1626,6 +1636,338 @@ function updateCharts() {
     renderCategoryChart('occNameChart', 'occ_name_th', 'bar', [
         '#0284c7', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b'
     ]);
+}
+
+// ==========================================
+// RX_RESULT BREAKDOWN (OPD / IPD & Sub-Department)
+// ==========================================
+let rxViewMode = 'group'; // 'group' (แยก OPD/IPD/ไม่ระบุ) | 'total' (รวมทั้งหมด)
+let rxControlsBound = false;
+
+function setupRxResultControls() {
+    if (rxControlsBound) return;
+    rxControlsBound = true;
+
+    const chips = document.querySelectorAll('.rx-chip');
+    const deptSelect = document.getElementById('rxDeptSelect');
+
+    chips.forEach(chip => {
+        chip.addEventListener('click', () => {
+            chips.forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+            rxViewMode = chip.getAttribute('data-rx-mode') || 'group';
+            updateRxResultChart();
+            updateRxResultTable();
+        });
+    });
+
+    if (deptSelect) {
+        deptSelect.addEventListener('change', () => {
+            updateRxResultChart();
+            updateRxResultTable();
+        });
+    }
+}
+
+function populateRxDeptSelect(opds) {
+    const select = document.getElementById('rxDeptSelect');
+    if (!select) return;
+    const prev = select.value || 'all';
+    select.innerHTML = `
+        <option value="all">ทุกแผนก (ทั้งหมด)</option>
+        <option value="__GROUP_OPD__">🟢 เฉพาะกลุ่ม OPD ทั้งหมด</option>
+        <option value="__GROUP_IPD__">🟠 เฉพาะกลุ่ม IPD ทั้งหมด</option>
+        <option value="__GROUP_UNK__">⚪ เฉพาะไม่ระบุ OPD/IPD</option>
+    `;
+
+    const cleanOpds = (opds || []).filter(o => o && o !== 'ไม่ระบุ OPD');
+    const opdList = cleanOpds.filter(o => getOpdGroup(o) === 'OPD').sort();
+    const ipdList = cleanOpds.filter(o => getOpdGroup(o) === 'IPD').sort();
+
+    if (opdList.length > 0) {
+        const og = document.createElement('optgroup');
+        og.label = 'แผนกผู้ป่วยนอก (OPD)';
+        opdList.forEach(d => {
+            const opt = document.createElement('option');
+            opt.value = d;
+            opt.textContent = d;
+            og.appendChild(opt);
+        });
+        select.appendChild(og);
+    }
+
+    if (ipdList.length > 0) {
+        const ig = document.createElement('optgroup');
+        ig.label = 'หอผู้ป่วยใน (IPD)';
+        ipdList.forEach(d => {
+            const opt = document.createElement('option');
+            opt.value = d;
+            opt.textContent = d;
+            ig.appendChild(opt);
+        });
+        select.appendChild(ig);
+    }
+
+    if ([...select.options].some(o => o.value === prev)) {
+        select.value = prev;
+    }
+}
+
+function getRxFilteredRecords() {
+    const select = document.getElementById('rxDeptSelect');
+    const deptVal = select ? select.value : 'all';
+    if (!deptVal || deptVal === 'all') return { rows: filteredData, deptVal: 'all' };
+    if (deptVal === '__GROUP_OPD__') return { rows: filteredData.filter(d => getOpdGroup(d.opd) === 'OPD'), deptVal };
+    if (deptVal === '__GROUP_IPD__') return { rows: filteredData.filter(d => getOpdGroup(d.opd) === 'IPD'), deptVal };
+    if (deptVal === '__GROUP_UNK__') return { rows: filteredData.filter(d => getOpdGroup(d.opd) === 'UNK'), deptVal };
+    return { rows: filteredData.filter(d => d.opd === deptVal), deptVal };
+}
+
+function aggregateRxData(records) {
+    const map = {};
+    records.forEach(d => {
+        let rx = String(d.rx_result || '').trim();
+        if (!rx || rx === '-' || rx === 'null' || rx === 'undefined') rx = 'ไม่ระบุ';
+        if (!map[rx]) map[rx] = { total: 0, OPD: 0, IPD: 0, UNK: 0 };
+        const grp = getOpdGroup(d.opd);
+        map[rx].total++;
+        map[rx][grp]++;
+    });
+    const sortedKeys = Object.keys(map).sort((a, b) => map[b].total - map[a].total);
+    return { map, sortedKeys, grandTotal: records.length };
+}
+
+function updateRxResultChart() {
+    const canvas = document.getElementById('rxResultChart');
+    if (!canvas) return;
+
+    const { rows, deptVal } = getRxFilteredRecords();
+    const { map, sortedKeys, grandTotal } = aggregateRxData(rows);
+
+    if (grandTotal === 0) {
+        createOrUpdateChart('rxResultChart', 'bar', { labels: ['ไม่มีข้อมูล'], datasets: [{ data: [0] }] }, { responsive: true, maintainAspectRatio: false });
+        return;
+    }
+
+    // Top 5 + อื่นๆ
+    const displayKeys = sortedKeys.slice(0, 5);
+    const displayMap = {};
+    const otherBucket = { total: 0, OPD: 0, IPD: 0, UNK: 0 };
+
+    sortedKeys.forEach((k, idx) => {
+        if (idx < 5) {
+            displayMap[k] = map[k];
+        } else {
+            otherBucket.total += map[k].total;
+            otherBucket.OPD += map[k].OPD;
+            otherBucket.IPD += map[k].IPD;
+            otherBucket.UNK += map[k].UNK;
+        }
+    });
+
+    if (otherBucket.total > 0) {
+        displayKeys.push('อื่นๆ');
+        displayMap['อื่นๆ'] = otherBucket;
+    }
+
+    const labels = displayKeys.map(k => {
+        const pct = grandTotal > 0 ? ((displayMap[k].total / grandTotal) * 100).toFixed(1) : '0.0';
+        return `${k} (${pct}%)`;
+    });
+
+    const isSpecificSingleDept = deptVal !== 'all' && !deptVal.startsWith('__GROUP_');
+    const useGroupedBreakdown = (rxViewMode === 'group') && (deptVal === 'all');
+
+    if (useGroupedBreakdown) {
+        const hasUnk = displayKeys.some(k => displayMap[k].UNK > 0);
+        const datasets = [
+            {
+                label: 'OPD (ผู้ป่วยนอก)',
+                data: displayKeys.map(k => displayMap[k].OPD),
+                backgroundColor: '#10b981',
+                borderRadius: 4
+            },
+            {
+                label: 'IPD (ผู้ป่วยใน)',
+                data: displayKeys.map(k => displayMap[k].IPD),
+                backgroundColor: '#f59e0b',
+                borderRadius: 4
+            }
+        ];
+        if (hasUnk) {
+            datasets.push({
+                label: 'ไม่ระบุแผนก',
+                data: displayKeys.map(k => displayMap[k].UNK),
+                backgroundColor: '#64748b',
+                borderRadius: 4
+            });
+        }
+
+        createOrUpdateChart('rxResultChart', 'bar', { labels, datasets }, {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'top',
+                    labels: { boxWidth: 10, boxHeight: 10, padding: 10, font: { size: 11, weight: '500' }, color: '#cbd5e1' }
+                },
+                tooltip: {
+                    callbacks: {
+                        title: items => {
+                            const k = displayKeys[items[0].dataIndex];
+                            const tot = displayMap[k].total;
+                            const pct = grandTotal > 0 ? ((tot / grandTotal) * 100).toFixed(1) : '0.0';
+                            return `${k} — รวม ${tot.toLocaleString()} คน (${pct}%)`;
+                        },
+                        label: ctx => {
+                            const cnt = ctx.raw || 0;
+                            const k = displayKeys[ctx.dataIndex];
+                            const subTot = displayMap[k].total || 1;
+                            const pctInRx = ((cnt / subTot) * 100).toFixed(1);
+                            return ` ${ctx.dataset.label}: ${cnt.toLocaleString()} คน (${pctInRx}% ของกลุ่มนี้)`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    stacked: true,
+                    grid: { display: false },
+                    ticks: { color: '#e2e8f0', font: { size: 10.5 }, maxRotation: 30, minRotation: 0 }
+                },
+                y: {
+                    stacked: true,
+                    grid: { color: 'rgba(51, 65, 85, 0.35)' },
+                    ticks: { color: '#94a3b8', callback: v => v.toLocaleString() + ' คน' }
+                }
+            }
+        });
+    } else {
+        const singlePalette = isSpecificSingleDept
+            ? (getOpdGroup(deptVal) === 'IPD' ? ['#f59e0b', '#fbbf24', '#d97706', '#ef4444', '#8b5cf6', '#64748b'] : ['#10b981', '#06b6d4', '#3b82f6', '#f59e0b', '#8b5cf6', '#64748b'])
+            : ['#10b981', '#06b6d4', '#f59e0b', '#ef4444', '#8b5cf6', '#64748b'];
+
+        createOrUpdateChart('rxResultChart', 'bar', {
+            labels,
+            datasets: [{
+                label: 'จำนวนผู้ป่วย (คน)',
+                data: displayKeys.map(k => displayMap[k].total),
+                backgroundColor: displayKeys.map((_, i) => singlePalette[i % singlePalette.length]),
+                borderRadius: 6,
+                maxBarThickness: 50
+            }]
+        }, {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => {
+                            const cnt = ctx.raw || 0;
+                            const pct = grandTotal > 0 ? ((cnt / grandTotal) * 100).toFixed(1) : '0.0';
+                            return ` จำนวน: ${cnt.toLocaleString()} คน (สัดส่วน ${pct}%)`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: '#e2e8f0', font: { size: 10.5 }, maxRotation: 30, minRotation: 0 } },
+                y: { grid: { color: 'rgba(51, 65, 85, 0.35)' }, ticks: { color: '#94a3b8', callback: v => v.toLocaleString() + ' คน' } }
+            }
+        });
+    }
+}
+
+function updateRxResultTable() {
+    const thead = document.getElementById('rxResultTableHead');
+    const tbody = document.getElementById('rxResultTableBody');
+    const tfoot = document.getElementById('rxResultTableFoot');
+    if (!tbody) return;
+
+    const { rows, deptVal } = getRxFilteredRecords();
+    const { map, sortedKeys, grandTotal } = aggregateRxData(rows);
+    const showBreakdownCols = (rxViewMode === 'group') && (deptVal === 'all');
+
+    if (thead) {
+        thead.innerHTML = showBreakdownCols
+            ? `<tr>
+                <th style="width:40px;text-align:center;">#</th>
+                <th>ผลการรักษา</th>
+                <th style="text-align:right; color:#10b981;">OPD</th>
+                <th style="text-align:right; color:#f59e0b;">IPD</th>
+                <th style="text-align:right; color:#94a3b8;">ไม่ระบุ</th>
+                <th style="text-align:right;">รวม</th>
+                <th style="text-align:right;">(%)</th>
+            </tr>`
+            : `<tr>
+                <th style="width:45px;text-align:center;">ลำดับ</th>
+                <th>ผลการรักษา</th>
+                <th style="text-align:right;">ผู้ป่วย (คน)</th>
+                <th style="text-align:right;">(%)</th>
+            </tr>`;
+    }
+
+    if (grandTotal === 0) {
+        const cols = showBreakdownCols ? 7 : 4;
+        tbody.innerHTML = `<tr><td colspan="${cols}" style="text-align:center;padding:20px;">ไม่พบข้อมูล</td></tr>`;
+        if (tfoot) tfoot.innerHTML = '';
+        return;
+    }
+
+    const palette = ['#10b981', '#06b6d4', '#f59e0b', '#ef4444', '#8b5cf6', '#3b82f6', '#ec4899', '#64748b'];
+    let sumOpd = 0, sumIpd = 0, sumUnk = 0;
+    let html = '';
+
+    sortedKeys.forEach((key, idx) => {
+        const item = map[key];
+        sumOpd += item.OPD;
+        sumIpd += item.IPD;
+        sumUnk += item.UNK;
+        const pct = ((item.total / grandTotal) * 100).toFixed(2);
+        const dotColor = palette[idx % palette.length];
+
+        if (showBreakdownCols) {
+            html += `<tr>
+                <td style="text-align:center;color:var(--text-muted);font-weight:500;">${idx + 1}</td>
+                <td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${dotColor};margin-right:6px;"></span><strong>${key}</strong></td>
+                <td style="text-align:right;color:#10b981;font-weight:600;">${item.OPD.toLocaleString()}</td>
+                <td style="text-align:right;color:#f59e0b;font-weight:600;">${item.IPD.toLocaleString()}</td>
+                <td style="text-align:right;color:#94a3b8;">${item.UNK.toLocaleString()}</td>
+                <td style="text-align:right;font-weight:700;">${item.total.toLocaleString()}</td>
+                <td style="text-align:right;font-weight:600;color:${dotColor};">${pct}%</td>
+            </tr>`;
+        } else {
+            html += `<tr>
+                <td style="text-align:center;color:var(--text-muted);font-weight:500;">${idx + 1}</td>
+                <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${dotColor};margin-right:7px;"></span><strong>${key}</strong></td>
+                <td style="text-align:right;font-weight:600;">${item.total.toLocaleString()}</td>
+                <td style="text-align:right;font-weight:600;color:${dotColor};">${pct}%</td>
+            </tr>`;
+        }
+    });
+
+    tbody.innerHTML = html;
+
+    if (tfoot) {
+        tfoot.innerHTML = showBreakdownCols
+            ? `<tr>
+                <td style="text-align:center;"><strong>รวม</strong></td>
+                <td><strong>รวมทั้งหมด</strong></td>
+                <td style="text-align:right;font-weight:700;color:#10b981;">${sumOpd.toLocaleString()}</td>
+                <td style="text-align:right;font-weight:700;color:#f59e0b;">${sumIpd.toLocaleString()}</td>
+                <td style="text-align:right;font-weight:700;color:#94a3b8;">${sumUnk.toLocaleString()}</td>
+                <td style="text-align:right;font-weight:700;">${grandTotal.toLocaleString()}</td>
+                <td style="text-align:right;font-weight:700;color:#3b82f6;">100.0%</td>
+            </tr>`
+            : `<tr>
+                <td style="text-align:center;"><strong>รวม</strong></td>
+                <td><strong>รวมทั้งหมด</strong></td>
+                <td style="text-align:right;font-weight:700;">${grandTotal.toLocaleString()} คน</td>
+                <td style="text-align:right;font-weight:700;color:#3b82f6;">100.0%</td>
+            </tr>`;
+    }
 }
 
 function renderCategoryChart(canvasId, fieldKey, chartType = 'doughnut', palette = null) {

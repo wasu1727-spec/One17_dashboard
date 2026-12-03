@@ -5,7 +5,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>รายงานข้อมูลการขึ้นทะเบียนผู้ป่วยวัณโรค (TB) | โรงพยาบาลเชียงรายประชานุเคราะห์</title>
-    <link rel="stylesheet" href="style.css?v=34">
+    <link rel="stylesheet" href="style.css?v=35">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -411,15 +411,28 @@
                                 <button type="button" id="btnShowRxTable" class="view-toggle-btn">📋 ตารางสรุป</button>
                             </div>
                         </div>
-                        <div id="rxResultChartContainer" class="chart-container" style="height: 260px;">
+                        <div class="rx-filter-toolbar">
+                            <span class="rx-filter-label">มุมมอง:</span>
+                            <div class="rx-mode-chips">
+                                <button type="button" class="rx-chip active" data-rx-mode="group">แยก OPD / IPD</button>
+                                <button type="button" class="rx-chip" data-rx-mode="total">รวมทั้งหมด</button>
+                            </div>
+                            <select id="rxDeptSelect" class="rx-dept-select" title="เลือกดูเฉพาะแผนกย่อย OPD / IPD">
+                                <option value="all">ทุกแผนก (ทั้งหมด)</option>
+                            </select>
+                        </div>
+                        <div id="rxResultChartContainer" class="chart-container" style="height: 250px;">
                             <canvas id="rxResultChart"></canvas>
                         </div>
-                        <div id="rxResultTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 260px;">
+                        <div id="rxResultTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
                             <table class="opd-summary-table">
-                                <thead><tr>
-                                    <th style="width:50px;text-align:center;">ลำดับ</th>
+                                <thead id="rxResultTableHead"><tr>
+                                    <th style="width:45px;text-align:center;">#</th>
                                     <th>ผลการรักษา</th>
-                                    <th style="text-align:right;">ผู้ป่วย (คน)</th>
+                                    <th style="text-align:right; color:#10b981;">OPD</th>
+                                    <th style="text-align:right; color:#f59e0b;">IPD</th>
+                                    <th style="text-align:right; color:#94a3b8;">ไม่ระบุ</th>
+                                    <th style="text-align:right;">รวม</th>
                                     <th style="text-align:right;">(%)</th>
                                 </tr></thead>
                                 <tbody id="rxResultTableBody"></tbody>
@@ -608,6 +621,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=37"></script>
+    <script src="script.js?v=38"></script>
 </body>
 </html>
