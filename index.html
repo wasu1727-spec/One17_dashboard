@@ -5,7 +5,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>รายงานข้อมูลการขึ้นทะเบียนผู้ป่วยวัณโรค (TB) | โรงพยาบาลเชียงรายประชานุเคราะห์</title>
-    <link rel="stylesheet" href="style.css?v=36">
+    <link rel="stylesheet" href="style.css?v=39">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -103,6 +103,9 @@
                     </label>
                     <input type="file" id="excelFileInputSidebar" accept=".xlsx, .xls, .csv" style="display: none;">
                     <span id="importStatusSidebar" class="import-status"></span>
+                    <button id="btnOpenMigrantEntrySidebar" type="button" class="btn-migrant-entry-sidebar">
+                        <span class="icon">📝</span> บันทึกข้อมูล (Tb_Migrant)
+                    </button>
                     <button id="btnOpenSheetSettingsSidebar" class="btn-settings-sidebar">
                         <span class="icon">⚙️</span> ตั้งค่าเชื่อมต่อ Google Sheet
                     </button>
@@ -155,7 +158,27 @@
                     </div>
                 </div>
             </header>
-            
+
+            <!-- ปุ่มสลับชุดข้อมูล (Data vs Tb_Migrant) + เมนูบันทึกข้อมูล -->
+            <div class="dataset-tabs-bar">
+                <button type="button" id="tabBtnMainData" class="dataset-tab-btn active" data-tab="main">
+                    <span class="tab-icon">🏥</span>
+                    <span>ข้อมูลผู้ป่วยหลัก (Data)</span>
+                    <span id="badgeCountMain" class="tab-count-badge">0</span>
+                </button>
+                <button type="button" id="tabBtnMigrantData" class="dataset-tab-btn" data-tab="migrant">
+                    <span class="tab-icon">🌏</span>
+                    <span>ผู้ป่วยต่างด้าว (Tb_Migrant)</span>
+                    <span id="badgeCountMigrant" class="tab-count-badge">0</span>
+                </button>
+                <span class="tabs-bar-divider"></span>
+                <button type="button" id="btnOpenMigrantEntryMenu" class="dataset-tab-btn migrant-entry-menu-btn" title="กรอกรหัสผ่านเพื่อเปิดฟอร์มบันทึกข้อมูลลงชีต Tb_Migrant">
+                    <span class="tab-icon">📝</span>
+                    <span>บันทึกข้อมูล (Tb_Migrant)</span>
+                </button>
+            </div>
+
+            <div id="mainDashboardView">
             <div id="filterResultBadge" class="filter-result-badge" style="display: none;"></div>
 
             <!-- ========================================================
@@ -379,7 +402,7 @@
                     <!-- 6. SUMMARY LAB -->
                     <div class="card chart-card">
                         <div class="card-header-toggle">
-                            <h3>🔬 ผลสรุปแล็บ (SUMMARY)</h3>
+                            <h3>🔬 ผลสรุปแล็ป (TB_site)</h3>
                             <div class="chart-view-toggle">
                                 <button type="button" id="btnShowSummaryChart" class="view-toggle-btn active">🍩 กราฟ</button>
                                 <button type="button" id="btnShowSummaryTable" class="view-toggle-btn">📋 ตาราง</button>
@@ -392,7 +415,7 @@
                             <table class="opd-summary-table">
                                 <thead><tr>
                                     <th style="width:50px;text-align:center;">ลำดับ</th>
-                                    <th>ผลแล็บ</th>
+                                    <th>ผลสรุปแล็ป (TB_site)</th>
                                     <th style="text-align:right;">ผู้ป่วย (คน)</th>
                                     <th style="text-align:right;">(%)</th>
                                 </tr></thead>
@@ -564,6 +587,192 @@
 
                 </div>
             </section>
+            </div><!-- /#mainDashboardView -->
+
+            <!-- ========================================================
+                 TAB 2: ผู้ป่วยต่างด้าว (Tb_Migrant)
+                 ======================================================== -->
+            <div id="migrantDashboardView" style="display: none;">
+                <section class="dashboard-group">
+                    <div class="dashboard-group-header">
+                        <div>
+                            <div class="dashboard-group-title">
+                                <span class="group-icon">🌏</span>
+                                <span>รายงานข้อมูลผู้ป่วยวัณโรคต่างด้าว (Tb_Migrant)</span>
+                            </div>
+                            <div class="dashboard-group-subtitle" style="margin-top: 4px;">สรุปผลการรักษา ตำแหน่งวัณโรค แผนกที่รับรักษา สัญชาติ เพศ และผลตรวจ HIV</div>
+                        </div>
+                        <div class="migrant-toolbar">
+                            <button type="button" id="btnOpenMigrantEntryToolbar" class="btn-migrant-add" style="padding: 7px 14px; font-size: 13px;">📝 บันทึกข้อมูลใหม่</button>
+                            <button type="button" id="btnReloadMigrant" class="btn-secondary" style="padding: 7px 14px; font-size: 12.5px;">🔄 โหลดข้อมูลใหม่</button>
+                        </div>
+                    </div>
+
+                    <div id="migrantStatusBanner" class="filter-result-badge" style="display: none;"></div>
+
+                    <!-- Row 1: Outcome, Tb_Site, Ward -->
+                    <div class="charts-grid-3">
+                        <!-- 1. Outcome -->
+                        <div class="card chart-card">
+                            <div class="card-header-toggle">
+                                <h3>📊 ผลการรักษา (Outcome)</h3>
+                                <div class="chart-view-toggle">
+                                    <button type="button" id="btnMigOutcomeChart" class="view-toggle-btn active">📊 กราฟ</button>
+                                    <button type="button" id="btnMigOutcomeTable" class="view-toggle-btn">📋 ตาราง</button>
+                                </div>
+                            </div>
+                            <div id="migOutcomeChartCont" class="chart-container" style="height: 250px;">
+                                <canvas id="migOutcomeChart"></canvas>
+                            </div>
+                            <div id="migOutcomeTableCont" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
+                                <table class="opd-summary-table">
+                                    <thead><tr>
+                                        <th style="width:45px;text-align:center;">#</th>
+                                        <th>Outcome</th>
+                                        <th style="text-align:right;">คน</th>
+                                        <th style="text-align:right;">(%)</th>
+                                    </tr></thead>
+                                    <tbody id="migOutcomeTbody"></tbody>
+                                    <tfoot id="migOutcomeTfoot"></tfoot>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 2. Tb_Site -->
+                        <div class="card chart-card">
+                            <div class="card-header-toggle">
+                                <h3>🫁 ตำแหน่งวัณโรค (Tb_Site)</h3>
+                                <div class="chart-view-toggle">
+                                    <button type="button" id="btnMigSiteChart" class="view-toggle-btn active">🍩 กราฟ</button>
+                                    <button type="button" id="btnMigSiteTable" class="view-toggle-btn">📋 ตาราง</button>
+                                </div>
+                            </div>
+                            <div id="migSiteChartCont" class="chart-container" style="height: 250px;">
+                                <canvas id="migSiteChart"></canvas>
+                            </div>
+                            <div id="migSiteTableCont" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
+                                <table class="opd-summary-table">
+                                    <thead><tr>
+                                        <th style="width:45px;text-align:center;">#</th>
+                                        <th>Tb_Site</th>
+                                        <th style="text-align:right;">คน</th>
+                                        <th style="text-align:right;">(%)</th>
+                                    </tr></thead>
+                                    <tbody id="migSiteTbody"></tbody>
+                                    <tfoot id="migSiteTfoot"></tfoot>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 3. Ward -->
+                        <div class="card chart-card">
+                            <div class="card-header-toggle">
+                                <h3>🏥 แผนกที่รับรักษา (Ward)</h3>
+                                <div class="chart-view-toggle">
+                                    <button type="button" id="btnMigWardChart" class="view-toggle-btn active">🍩 กราฟ</button>
+                                    <button type="button" id="btnMigWardTable" class="view-toggle-btn">📋 ตาราง</button>
+                                </div>
+                            </div>
+                            <div id="migWardChartCont" class="chart-container" style="height: 250px;">
+                                <canvas id="migWardChart"></canvas>
+                            </div>
+                            <div id="migWardTableCont" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
+                                <table class="opd-summary-table">
+                                    <thead><tr>
+                                        <th style="width:45px;text-align:center;">#</th>
+                                        <th>Ward</th>
+                                        <th style="text-align:right;">คน</th>
+                                        <th style="text-align:right;">(%)</th>
+                                    </tr></thead>
+                                    <tbody id="migWardTbody"></tbody>
+                                    <tfoot id="migWardTfoot"></tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Row 2: Nation, Sex, Hiv -->
+                    <div class="charts-grid-3">
+                        <!-- 4. Nation -->
+                        <div class="card chart-card">
+                            <div class="card-header-toggle">
+                                <h3>🏳️ สัญชาติ (Nation)</h3>
+                                <div class="chart-view-toggle">
+                                    <button type="button" id="btnMigNationChart" class="view-toggle-btn active">🍩 กราฟ</button>
+                                    <button type="button" id="btnMigNationTable" class="view-toggle-btn">📋 ตาราง</button>
+                                </div>
+                            </div>
+                            <div id="migNationChartCont" class="chart-container" style="height: 250px;">
+                                <canvas id="migNationChart"></canvas>
+                            </div>
+                            <div id="migNationTableCont" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
+                                <table class="opd-summary-table">
+                                    <thead><tr>
+                                        <th style="width:45px;text-align:center;">#</th>
+                                        <th>Nation</th>
+                                        <th style="text-align:right;">คน</th>
+                                        <th style="text-align:right;">(%)</th>
+                                    </tr></thead>
+                                    <tbody id="migNationTbody"></tbody>
+                                    <tfoot id="migNationTfoot"></tfoot>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 5. Sex -->
+                        <div class="card chart-card">
+                            <div class="card-header-toggle">
+                                <h3>🚻 เพศ (Sex)</h3>
+                                <div class="chart-view-toggle">
+                                    <button type="button" id="btnMigSexChart" class="view-toggle-btn active">🍩 กราฟ</button>
+                                    <button type="button" id="btnMigSexTable" class="view-toggle-btn">📋 ตาราง</button>
+                                </div>
+                            </div>
+                            <div id="migSexChartCont" class="chart-container" style="height: 250px;">
+                                <canvas id="migSexChart"></canvas>
+                            </div>
+                            <div id="migSexTableCont" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
+                                <table class="opd-summary-table">
+                                    <thead><tr>
+                                        <th style="width:45px;text-align:center;">#</th>
+                                        <th>Sex</th>
+                                        <th style="text-align:right;">คน</th>
+                                        <th style="text-align:right;">(%)</th>
+                                    </tr></thead>
+                                    <tbody id="migSexTbody"></tbody>
+                                    <tfoot id="migSexTfoot"></tfoot>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 6. Hiv -->
+                        <div class="card chart-card">
+                            <div class="card-header-toggle">
+                                <h3>🩸 ผลตรวจ HIV (Hiv)</h3>
+                                <div class="chart-view-toggle">
+                                    <button type="button" id="btnMigHivChart" class="view-toggle-btn active">🍩 กราฟ</button>
+                                    <button type="button" id="btnMigHivTable" class="view-toggle-btn">📋 ตาราง</button>
+                                </div>
+                            </div>
+                            <div id="migHivChartCont" class="chart-container" style="height: 250px;">
+                                <canvas id="migHivChart"></canvas>
+                            </div>
+                            <div id="migHivTableCont" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
+                                <table class="opd-summary-table">
+                                    <thead><tr>
+                                        <th style="width:45px;text-align:center;">#</th>
+                                        <th>Hiv</th>
+                                        <th style="text-align:right;">คน</th>
+                                        <th style="text-align:right;">(%)</th>
+                                    </tr></thead>
+                                    <tbody id="migHivTbody"></tbody>
+                                    <tfoot id="migHivTfoot"></tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div><!-- /#migrantDashboardView -->
         </main>
     </div>
 
@@ -604,8 +813,8 @@
 
                 <div id="connectionStatusBox" style="margin-bottom: 14px; padding: 12px; border-radius: 8px; font-size: 13px; display: none;"></div>
 
-                <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; font-size: 12.5px; line-height: 1.6; color: #94a3b8;">
-                    <strong style="color: #38bdf8;">📌 วิธีสร้าง Web App URL (ทำครั้งเดียว):</strong><br>
+                <div style="background: rgba(11, 33, 25, 0.65); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; font-size: 12.5px; line-height: 1.6; color: var(--text-muted);">
+                    <strong style="color: #34d399;">📌 วิธีสร้าง Web App URL (ทำครั้งเดียว):</strong><br>
                     1. เปิด Google Sheet แล้วไปที่เมนู <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong><br>
                     2. วางโค้ดจากไฟล์ <code>google_apps_script.js</code> แล้วกดบันทึก<br>
                     3. กดปุ่มสีน้ำเงิน <strong>ทำให้ใช้งานได้ (Deploy) &gt; การทำให้ใช้งานได้รายการใหม่ (New deployment)</strong><br>
@@ -621,6 +830,135 @@
         </div>
     </div>
 
-    <script src="script.js?v=39"></script>
+    <!-- Password Verification Modal for Tb_Migrant Form -->
+    <div id="migrantPasswordModal" class="modal-overlay" style="display: none;">
+        <div class="modal-card" style="max-width: 400px;">
+            <div class="modal-header">
+                <h3>🔒 ยืนยันรหัสผ่านก่อนบันทึกข้อมูล</h3>
+                <button type="button" id="closeMigrantPasswordModal" class="modal-close">&times;</button>
+            </div>
+            <form id="migrantPasswordForm" autocomplete="off">
+                <div class="modal-body">
+                    <p style="margin-bottom: 14px; font-size: 13.5px; line-height: 1.55; color: var(--text-muted);">
+                        กรุณากรอกรหัสผ่านเพื่อเปิดแบบฟอร์มบันทึกข้อมูลผู้ป่วยต่างด้าว (<code>Tb_Migrant</code>)
+                    </p>
+                    <div>
+                        <label for="inputMigrantPassword" style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">รหัสผ่าน (Password):</label>
+                        <input type="password" id="inputMigrantPassword" class="filter-input" inputmode="numeric" placeholder="••••" autocomplete="new-password" style="width:100%; font-size:18px; letter-spacing:4px; text-align:center;">
+                    </div>
+                    <div id="migrantPasswordError" class="migrant-pw-error" style="display: none;">
+                        ❌ รหัสผ่านไม่ถูกต้อง ไม่สามารถเปิดแบบฟอร์มได้
+                    </div>
+                </div>
+                <div class="modal-footer" style="display: flex; gap: 10px; justify-content: flex-end;">
+                    <button type="button" id="cancelMigrantPasswordBtn" class="btn-secondary" style="padding: 10px 16px;">ยกเลิก</button>
+                    <button type="submit" id="confirmMigrantPasswordBtn" class="btn-primary" style="margin-top: 0; padding: 10px 20px;">🔓 ยืนยันเปิดฟอร์ม</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tb_Migrant Data Entry Form Modal (All 11 Fields) -->
+    <div id="migrantFormModal" class="modal-overlay" style="display: none;">
+        <div class="modal-card migrant-form-modal-card">
+            <div class="modal-header">
+                <h3>📝 แบบฟอร์มบันทึกข้อมูลผู้ป่วยต่างด้าว (Tb_Migrant)</h3>
+                <button type="button" id="closeMigrantFormModal" class="modal-close">&times;</button>
+            </div>
+            <form id="migrantEntryForm" autocomplete="off">
+                <div class="modal-body migrant-form-body">
+                    <div class="migrant-form-grid">
+                        <div class="migrant-field">
+                            <label for="migInputAutoNum">ลำดับ (<code>Auto_num</code>)</label>
+                            <input type="number" id="migInputAutoNum" name="Auto_num" class="filter-input" placeholder="อัตโนมัติ">
+                        </div>
+                        <div class="migrant-field">
+                            <label for="migInputDateRx">วันที่เริ่มรักษา (<code>Date_rx</code>)</label>
+                            <input type="date" id="migInputDateRx" name="Date_rx" class="filter-input">
+                        </div>
+                        <div class="migrant-field">
+                            <label for="migInputTno">เลขทะเบียนวัณโรค (<code>Tno.</code>) <span class="req-star">*</span></label>
+                            <input type="text" id="migInputTno" name="Tno." class="filter-input" placeholder="เช่น ต.28/69">
+                        </div>
+                        <div class="migrant-field">
+                            <label for="migInputHn">เลขประจำตัวผู้ป่วย (<code>HN</code>) <span class="req-star">*</span></label>
+                            <input type="text" id="migInputHn" name="HN" class="filter-input" placeholder="เช่น 1978837">
+                        </div>
+                        <div class="migrant-field migrant-field-full">
+                            <label for="migInputName">ชื่อ - นามสกุล (<code>Name_Lastname</code>) <span class="req-star">*</span></label>
+                            <input type="text" id="migInputName" name="Name_Lastname" class="filter-input" placeholder="ระบุชื่อ - นามสกุลผู้ป่วย">
+                        </div>
+                        <div class="migrant-field">
+                            <label for="migInputTbSite">ตำแหน่งวัณโรค / รหัส (<code>Tb_Site</code>)</label>
+                            <input type="text" id="migInputTbSite" name="Tb_Site" list="listMigTbSite" class="filter-input" placeholder="เช่น 0 หรือ 1">
+                            <datalist id="listMigTbSite">
+                                <option value="0"></option>
+                                <option value="1"></option>
+                            </datalist>
+                        </div>
+                        <div class="migrant-field">
+                            <label for="migInputOutcome">ผลการรักษา (<code>Outcome</code>)</label>
+                            <input type="text" id="migInputOutcome" name="Outcome" list="listMigOutcome" class="filter-input" placeholder="เลือกหรือพิมพ์ เช่น ONTX">
+                            <datalist id="listMigOutcome">
+                                <option value="ONTX">กำลังรักษา (On Treatment)</option>
+                                <option value="Complete">รักษาครบ (Complete)</option>
+                                <option value="Cured">รักษาหาย (Cured)</option>
+                                <option value="LTF">ขาดยา (Lost to Follow-up)</option>
+                                <option value="TOUT">โอนออก (Transferred Out)</option>
+                                <option value="Died">เสียชีวิต (Died)</option>
+                                <option value="Failed">รักษาล้มเหลว (Failed)</option>
+                            </datalist>
+                        </div>
+                        <div class="migrant-field">
+                            <label for="migInputWard">แผนกที่รับรักษา (<code>Ward</code>)</label>
+                            <input type="text" id="migInputWard" name="Ward" list="listMigWard" class="filter-input" placeholder="เลือกหรือพิมพ์ เช่น OPD / IPD">
+                            <datalist id="listMigWard">
+                                <option value="OPD"></option>
+                                <option value="IPD"></option>
+                            </datalist>
+                        </div>
+                        <div class="migrant-field">
+                            <label for="migInputNation">สัญชาติ (<code>Nation</code>)</label>
+                            <input type="text" id="migInputNation" name="Nation" list="listMigNation" class="filter-input" placeholder="เช่น พม่า, ลาว, กัมพูชา">
+                            <datalist id="listMigNation">
+                                <option value="พม่า"></option>
+                                <option value="ลาว"></option>
+                                <option value="กัมพูชา"></option>
+                                <option value="ไร้สัญชาติ"></option>
+                                <option value="อื่นๆ"></option>
+                            </datalist>
+                        </div>
+                        <div class="migrant-field">
+                            <label for="migInputSex">เพศ (<code>Sex</code>)</label>
+                            <input type="text" id="migInputSex" name="Sex" list="listMigSex" class="filter-input" placeholder="เช่น ชาย / หญิง">
+                            <datalist id="listMigSex">
+                                <option value="ชาย"></option>
+                                <option value="หญิง"></option>
+                            </datalist>
+                        </div>
+                        <div class="migrant-field">
+                            <label for="migInputHiv">ผลตรวจ HIV (<code>Hiv</code>)</label>
+                            <input type="text" id="migInputHiv" name="Hiv" list="listMigHiv" class="filter-input" placeholder="เช่น Negative / Positive">
+                            <datalist id="listMigHiv">
+                                <option value="Negative"></option>
+                                <option value="Positive"></option>
+                                <option value="ไม่ทราบผล"></option>
+                            </datalist>
+                        </div>
+                    </div>
+                    <div id="migrantFormStatus" style="display: none; margin-top: 14px;"></div>
+                </div>
+                <div class="modal-footer" style="display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+                    <button type="button" id="btnResetMigrantForm" class="btn-secondary" style="padding: 9px 14px; font-size: 13px;">🧹 ล้างค่าฟอร์ม</button>
+                    <div style="display: flex; gap: 10px;">
+                        <button type="button" id="cancelMigrantFormBtn" class="btn-secondary" style="padding: 10px 16px;">ปิดหน้าต่าง</button>
+                        <button type="submit" id="submitMigrantFormBtn" class="btn-primary" style="margin-top: 0; padding: 10px 22px;">💾 บันทึกข้อมูล</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="script.js?v=45"></script>
 </body>
 </html>
