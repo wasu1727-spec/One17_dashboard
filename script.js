@@ -2226,6 +2226,9 @@ function setupExcelImport() {
 
     if (btnSettingsHeader) btnSettingsHeader.addEventListener('click', openSettings);
     if (btnSettingsSidebar) btnSettingsSidebar.addEventListener('click', openSettings);
+    const btnSettingsInForm = document.getElementById('btnOpenSheetSettingsInForm');
+    if (btnSettingsInForm) btnSettingsInForm.addEventListener('click', openSettings);
+    window.__openSheetSettingsModal = openSettings;
     if (closeSettingsBtn) closeSettingsBtn.addEventListener('click', closeSettings);
     if (settingsModal) {
         settingsModal.addEventListener('click', (e) => {
@@ -2667,8 +2670,9 @@ function showImportResultModal(fileName, totalRows, addedCount, duplicateCount, 
     if (btnConfig) {
         btnConfig.addEventListener('click', () => {
             modal.style.display = 'none';
-            const settingsBtn = document.getElementById('btnOpenSheetSettingsHeader');
-            if (settingsBtn) settingsBtn.click();
+            if (typeof window.__openSheetSettingsModal === 'function') {
+                window.__openSheetSettingsModal();
+            }
         });
     }
 
@@ -3249,20 +3253,27 @@ const MIGRANT_FORM_PASSCODE = '5116';
 let migrantFormUnlocked = false;
 
 function ensureMigrantEntryModalsFallback() {
-    // 1. ปุ่มบนแถบเมนูด้านบน หาก index.html เดิมติดแคช
-    const tabsBar = document.querySelector('.dataset-tabs-bar');
-    if (tabsBar && !document.getElementById('btnOpenMigrantEntryMenu')) {
-        const div = document.createElement('span');
-        div.className = 'tabs-bar-divider';
-        div.style.cssText = 'width:1px;align-self:stretch;margin:4px 2px;background:var(--border-color);';
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.id = 'btnOpenMigrantEntryMenu';
-        btn.className = 'dataset-tab-btn migrant-entry-menu-btn';
-        btn.innerHTML = '<span class="tab-icon">📝</span><span>บันทึกข้อมูล (Tb_Migrant)</span>';
-        tabsBar.appendChild(div);
-        tabsBar.appendChild(btn);
+    // 1. แทนที่ปุ่มเดิมในส่วนหัวและแถบซ้ายด้วยปุ่ม "บันทึกข้อมูล TB_migrant" (กรณี index.html เดิมติดแคช)
+    const headerGroup = document.querySelector('.header-buttons-group');
+    if (headerGroup && !document.getElementById('btnOpenMigrantEntryHeader')) {
+        headerGroup.innerHTML = `
+            <button id="btnOpenMigrantEntryHeader" type="button" class="btn-import-header" title="กรอกรหัสผ่านเพื่อบันทึกข้อมูลผู้ป่วยต่างด้าว (Tb_Migrant)">
+                <span class="icon">📝</span> บันทึกข้อมูล TB_migrant
+            </button>
+        `;
     }
+    const importGroup = document.querySelector('.sidebar .import-group');
+    if (importGroup && (document.getElementById('btnOpenSheetSettingsSidebar') || document.getElementById('btnClearAllSidebar'))) {
+        importGroup.innerHTML = `
+            <button id="btnOpenMigrantEntrySidebar" type="button" class="btn-import-sidebar">
+                <span class="icon">📝</span> บันทึกข้อมูล TB_migrant
+            </button>
+        `;
+    }
+    const oldTabMenuBtn = document.getElementById('btnOpenMigrantEntryMenu');
+    if (oldTabMenuBtn) oldTabMenuBtn.remove();
+    const oldDivider = document.querySelector('.tabs-bar-divider');
+    if (oldDivider) oldDivider.remove();
 
     // 2. ปุ่มบนแถบเครื่องมือในหน้าต่างผู้ป่วยต่างด้าว
     const toolbar = document.querySelector('#migrantDashboardView .migrant-toolbar');
@@ -3412,7 +3423,7 @@ function closeMigrantFormSafely() {
 function setupMigrantEntryFeature() {
     ensureMigrantEntryModalsFallback();
 
-    ['btnOpenMigrantEntryMenu', 'btnOpenMigrantEntryToolbar', 'btnOpenMigrantEntrySidebar'].forEach(id => {
+    ['btnOpenMigrantEntryHeader', 'btnOpenMigrantEntryToolbar', 'btnOpenMigrantEntrySidebar'].forEach(id => {
         const btn = document.getElementById(id);
         if (btn) btn.addEventListener('click', requestOpenMigrantForm);
     });
@@ -3633,8 +3644,9 @@ async function handleSaveMigrantRecord(e) {
             if (cfgBtn) {
                 cfgBtn.addEventListener('click', () => {
                     closeMigrantFormSafely();
-                    const headerCfg = document.getElementById('btnOpenSheetSettingsHeader');
-                    if (headerCfg) headerCfg.click();
+                    if (typeof window.__openSheetSettingsModal === 'function') {
+                        window.__openSheetSettingsModal();
+                    }
                 });
             }
         }

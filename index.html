@@ -97,20 +97,8 @@
                 </button>
 
                 <div class="filter-group import-group">
-                    <label>นำเข้าข้อมูล Excel</label>
-                    <label for="excelFileInputSidebar" class="btn-import-sidebar">
-                        <span class="icon">📥</span> นำเข้าไฟล์ Excel
-                    </label>
-                    <input type="file" id="excelFileInputSidebar" accept=".xlsx, .xls, .csv" style="display: none;">
-                    <span id="importStatusSidebar" class="import-status"></span>
-                    <button id="btnOpenMigrantEntrySidebar" type="button" class="btn-migrant-entry-sidebar">
-                        <span class="icon">📝</span> บันทึกข้อมูล (Tb_Migrant)
-                    </button>
-                    <button id="btnOpenSheetSettingsSidebar" class="btn-settings-sidebar">
-                        <span class="icon">⚙️</span> ตั้งค่าเชื่อมต่อ Google Sheet
-                    </button>
-                    <button id="btnClearAllSidebar" class="btn-settings-sidebar btn-danger-sidebar">
-                        <span class="icon">🗑️</span> ลบข้อมูลทั้งหมด
+                    <button id="btnOpenMigrantEntrySidebar" type="button" class="btn-import-sidebar">
+                        <span class="icon">📝</span> บันทึกข้อมูล TB_migrant
                     </button>
                 </div>
             </div>
@@ -143,23 +131,15 @@
 
                         <!-- Action Buttons Group -->
                         <div class="header-buttons-group">
-                            <label for="excelFileInputHeader" class="btn-import-header" title="นำเข้าข้อมูลจากไฟล์ Excel (.xlsx, .csv)">
-                                <span class="icon">📥</span> นำเข้าข้อมูล Excel
-                            </label>
-                            <input type="file" id="excelFileInputHeader" accept=".xlsx, .xls, .csv" style="display: none;">
-                            
-                            <button id="btnOpenSheetSettingsHeader" class="btn-settings-header" title="ตั้งค่าเชื่อมต่อ Google Sheet สำหรับบันทึกข้อมูล">
-                                <span class="icon">⚙️</span> ตั้งค่าเชื่อมต่อ Sheet
-                            </button>
-                            <button id="btnClearAllHeader" class="btn-settings-header btn-danger-header" title="ลบข้อมูลผู้ป่วยทั้งหมดบนแดชบอร์ดและใน Google Sheet">
-                                <span class="icon">🗑️</span> ลบข้อมูลทั้งหมด
+                            <button id="btnOpenMigrantEntryHeader" type="button" class="btn-import-header" title="กรอกรหัสผ่านเพื่อบันทึกข้อมูลผู้ป่วยต่างด้าว (Tb_Migrant)">
+                                <span class="icon">📝</span> บันทึกข้อมูล TB_migrant
                             </button>
                         </div>
                     </div>
                 </div>
             </header>
 
-            <!-- ปุ่มสลับชุดข้อมูล (Data vs Tb_Migrant) + เมนูบันทึกข้อมูล -->
+            <!-- ปุ่มสลับชุดข้อมูล (Data vs Tb_Migrant) -->
             <div class="dataset-tabs-bar">
                 <button type="button" id="tabBtnMainData" class="dataset-tab-btn active" data-tab="main">
                     <span class="tab-icon">🏥</span>
@@ -170,11 +150,6 @@
                     <span class="tab-icon">🌏</span>
                     <span>ผู้ป่วยต่างด้าว (Tb_Migrant)</span>
                     <span id="badgeCountMigrant" class="tab-count-badge">0</span>
-                </button>
-                <span class="tabs-bar-divider"></span>
-                <button type="button" id="btnOpenMigrantEntryMenu" class="dataset-tab-btn migrant-entry-menu-btn" title="กรอกรหัสผ่านเพื่อเปิดฟอร์มบันทึกข้อมูลลงชีต Tb_Migrant">
-                    <span class="tab-icon">📝</span>
-                    <span>บันทึกข้อมูล (Tb_Migrant)</span>
                 </button>
             </div>
 
@@ -949,7 +924,10 @@
                     <div id="migrantFormStatus" style="display: none; margin-top: 14px;"></div>
                 </div>
                 <div class="modal-footer" style="display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap;">
-                    <button type="button" id="btnResetMigrantForm" class="btn-secondary" style="padding: 9px 14px; font-size: 13px;">🧹 ล้างค่าฟอร์ม</button>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" id="btnResetMigrantForm" class="btn-secondary" style="padding: 9px 14px; font-size: 13px;">🧹 ล้างค่าฟอร์ม</button>
+                        <button type="button" id="btnOpenSheetSettingsInForm" class="btn-secondary" style="padding: 9px 14px; font-size: 13px;" title="ตั้งค่า URL เชื่อมต่อ Google Sheet">⚙️ ตั้งค่า Sheet</button>
+                    </div>
                     <div style="display: flex; gap: 10px;">
                         <button type="button" id="cancelMigrantFormBtn" class="btn-secondary" style="padding: 10px 16px;">ปิดหน้าต่าง</button>
                         <button type="submit" id="submitMigrantFormBtn" class="btn-primary" style="margin-top: 0; padding: 10px 22px;">💾 บันทึกข้อมูล</button>
@@ -959,6 +937,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=45"></script>
+    <script src="script.js?v=46"></script>
 </body>
 </html>
