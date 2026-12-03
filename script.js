@@ -1644,7 +1644,49 @@ function updateCharts() {
 let rxViewMode = 'group'; // 'group' (แยก OPD/IPD/ไม่ระบุ) | 'total' (รวมทั้งหมด)
 let rxControlsBound = false;
 
+// สร้างแถบเครื่องมือแยก OPD/IPD อัตโนมัติ หากไฟล์ index.html ยังเป็นเวอร์ชันเดิมหรือติดแคช
+function ensureRxToolbar() {
+    if (document.getElementById('rxDeptSelect')) return;
+    const chartCont = document.getElementById('rxResultChartContainer');
+    if (!chartCont || !chartCont.parentElement) return;
+
+    if (!document.getElementById('rxAutoStyle')) {
+        const st = document.createElement('style');
+        st.id = 'rxAutoStyle';
+        st.textContent = `
+            .rx-filter-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:6px 8px;background:rgba(15,23,42,0.55);border:1px solid rgba(51,65,85,0.6);border-radius:8px;}
+            .rx-filter-label{font-size:11.5px;color:#94a3b8;font-weight:500;}
+            .rx-mode-chips{display:inline-flex;gap:4px;}
+            .rx-chip{background:rgba(30,41,59,0.85);border:1px solid #334155;color:#94a3b8;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:500;cursor:pointer;transition:all .18s ease;}
+            .rx-chip:hover{color:#f8fafc;border-color:#475569;}
+            .rx-chip.active{background:#10b981;border-color:#10b981;color:#052e16;font-weight:700;}
+            .rx-dept-select{margin-left:auto;max-width:175px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:3px 8px;font-size:11.5px;cursor:pointer;}
+        `;
+        document.head.appendChild(st);
+    }
+
+    const bar = document.createElement('div');
+    bar.className = 'rx-filter-toolbar';
+    bar.innerHTML = `
+        <span class="rx-filter-label">มุมมอง:</span>
+        <div class="rx-mode-chips">
+            <button type="button" class="rx-chip active" data-rx-mode="group">แยก OPD / IPD</button>
+            <button type="button" class="rx-chip" data-rx-mode="total">รวมทั้งหมด</button>
+        </div>
+        <select id="rxDeptSelect" class="rx-dept-select" title="เลือกดูเฉพาะแผนกย่อย OPD / IPD">
+            <option value="all">ทุกแผนก (ทั้งหมด)</option>
+        </select>
+    `;
+    chartCont.parentElement.insertBefore(bar, chartCont);
+
+    // เพิ่ม id ให้ thead ของตารางสรุปถ้ายังไม่มี
+    const tblCont = document.getElementById('rxResultTableContainer');
+    const thead = tblCont ? tblCont.querySelector('thead') : null;
+    if (thead && !thead.id) thead.id = 'rxResultTableHead';
+}
+
 function setupRxResultControls() {
+    ensureRxToolbar();
     if (rxControlsBound) return;
     rxControlsBound = true;
 
@@ -1670,6 +1712,7 @@ function setupRxResultControls() {
 }
 
 function populateRxDeptSelect(opds) {
+    ensureRxToolbar();
     const select = document.getElementById('rxDeptSelect');
     if (!select) return;
     const prev = select.value || 'all';
