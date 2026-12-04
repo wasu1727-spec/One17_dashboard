@@ -1534,9 +1534,14 @@ function createOrUpdateChart(chartId, type, data, options) {
         return;
     }
     
-    // ตั้งค่าสีเริ่มต้นให้เข้ากับโทนสีเขียวสบายตา
-    Chart.defaults.color = '#a7cbbd';
-    Chart.defaults.borderColor = '#285948';
+    // ตั้งค่าสีเริ่มต้นให้เข้ากับโทนสีของแท็บ (เขียวสบายตา vs ชมพูเบสเข้ม)
+    if (activeDatasetTab === 'migrant') {
+        Chart.defaults.color = '#d9b8bc';
+        Chart.defaults.borderColor = '#56383d';
+    } else {
+        Chart.defaults.color = '#a7cbbd';
+        Chart.defaults.borderColor = '#285948';
+    }
 
     const canvas = document.getElementById(chartId);
     if (!canvas) return;
@@ -2750,6 +2755,7 @@ function setupDatasetTabs() {
         bindMigToggle('btnMigSexChart', 'btnMigSexTable', 'migSexChartCont', 'migSexTableCont', () => renderMigrantField('sex', 'migSexChart', 'migSexTbody', 'migSexTfoot', 'doughnut'));
         bindMigToggle('btnMigHivChart', 'btnMigHivTable', 'migHivChartCont', 'migHivTableCont', () => renderMigrantField('hiv', 'migHivChart', 'migHivTbody', 'migHivTfoot', 'doughnut'));
 
+        setupMigrantDateFilterControls();
         setupMigrantEntryFeature();
     }
 }
@@ -2866,9 +2872,22 @@ function ensureMigrantDomFallback() {
 function switchDatasetTab(tabName) {
     activeDatasetTab = tabName === 'migrant' ? 'migrant' : 'main';
 
-    // คงโทนสีเขียวสบายตาทั้งสองแท็บ
+    // ป้องกันกรณีเบราว์เซอร์จำไฟล์ style.css เก่าไว้ใน Cache
+    if (!document.getElementById('migrantDarkPinkBeigeFallbackStyle')) {
+        const st = document.createElement('style');
+        st.id = 'migrantDarkPinkBeigeFallbackStyle';
+        st.textContent = `
+            body.theme-migrant{--bg-color:#4d3236;--surface-color:#5b3c41;--border-color:#7a5259;--text-main:#fff5f4;--text-muted:#e2c6ca;--primary:#e88497;--primary-hover:#d46a7e;background-color:#4d3236 !important;color:#fff5f4 !important;}
+            body.theme-migrant .sidebar{background:linear-gradient(180deg,#3c262a 0%,#482e32 100%) !important;border-right-color:#754e55 !important;}
+            body.theme-migrant .card,body.theme-migrant .chart-card{background-color:#5b3c41 !important;border-color:#7a5259 !important;}
+            body.theme-migrant .dashboard-header{background:linear-gradient(135deg,rgba(98,65,71,0.94),rgba(74,48,52,0.96)) !important;border-color:#7a5259 !important;}
+        `;
+        if (document.head) document.head.appendChild(st);
+    }
+
+    // สลับธีมพื้นหลัง: แท็บหลัก = สีเขียวสบายตา, แท็บต่างด้าว = สีชมพูเบสเข้ม
     if (document.body && document.body.classList) {
-        document.body.classList.remove('theme-migrant');
+        document.body.classList.toggle('theme-migrant', activeDatasetTab === 'migrant');
     }
 
     const btnMain = document.getElementById('tabBtnMainData');
@@ -3030,7 +3049,7 @@ window.parseMigrantSheetJSONP = function(response, showLoadedBanner = false) {
 
         migrantRawData = rows.map((row, i) => {
             const autoNum = getCellVal(row, ['Auto_num', 'No', 'ลำดับ']);
-            const dateRxRaw = getCellVal(row, ['Date_rx', 'Date']);
+            const dateRxRaw = getCellVal(row, ['Date_record', 'date_record', 'DATE_RECORD', 'Date_rx', 'Date']);
             const dateRx = dateRxRaw ? formatDateValue(dateRxRaw) : '-';
             const tno = getCellVal(row, ['Tno.', 'Tno', 'TB_NO']);
             const hn = getCellVal(row, ['HN', 'DT07_HN']);
@@ -3095,24 +3114,122 @@ window.parseMigrantSheetJSONP = function(response, showLoadedBanner = false) {
     }
 };
 
+function setupMigrantDateFilterControls() {
+    const startEl = document.getElementById('migrantDateStart');
+    const endEl = document.getElementById('migrantDateEnd');
+    const applyBtn = document.getElementById('btnApplyMigrantDateFilter');
+    const resetBtn = document.getElementById('btnResetMigrantDateFilter');
+    const chips = document.querySelectorAll('.mig-preset-chip');
+
+    const clearChipActive = () => {
+        chips.forEach(c => c.classList.remove('active'));
+    };
+
+    if (startEl) startEl.addEventListener('change', () => { clearChipActive(); applyMigrantSearch(); });
+    if (endEl) endEl.addEventListener('change', () => { clearChipActive(); applyMigrantSearch(); });
+    if (applyBtn) applyBtn.addEventListener('click', applyMigrantSearch);
+    if (resetBtn) resetBtn.addEventListener('click', resetMigrantDateFilter);
+
+    chips.forEach(chip => {
+        chip.addEventListener('click', () => {
+            chips.forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+            applyMigrantDatePreset(chip.getAttribute('data-mig-preset'));
+        });
+    });
+}
+
+function applyMigrantDatePreset(preset) {
+    const startEl = document.getElementById('migrantDateStart');
+    const endEl = document.getElementById('migrantDateEnd');
+    if (preset === 'all') {
+        if (startEl) startEl.value = '';
+        if (endEl) endEl.value = '';
+        applyMigrantSearch();
+        return;
+    }
+
+    const now = new Date();
+    const toYmd = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    let start = '';
+    let end = '';
+
+    if (preset === 'month') {
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const lastDay = new Date(y, now.getMonth() + 1, 0).getDate();
+        start = `${y}-${m}-01`;
+        end = `${y}-${m}-${String(lastDay).padStart(2, '0')}`;
+    } else if (preset === 'days30') {
+        const startDt = new Date(now.getTime() - (29 * 24 * 60 * 60 * 1000));
+        start = toYmd(startDt);
+        end = toYmd(now);
+    }
+
+    if (startEl) startEl.value = start;
+    if (endEl) endEl.value = end;
+    applyMigrantSearch();
+}
+
+function resetMigrantDateFilter() {
+    const startEl = document.getElementById('migrantDateStart');
+    const endEl = document.getElementById('migrantDateEnd');
+    if (startEl) startEl.value = '';
+    if (endEl) endEl.value = '';
+    document.querySelectorAll('.mig-preset-chip').forEach(c => {
+        c.classList.toggle('active', c.getAttribute('data-mig-preset') === 'all');
+    });
+    applyMigrantSearch();
+}
+
 function applyMigrantSearch() {
     const input = document.getElementById('migrantSearchInput');
     const term = input ? input.value.toLowerCase().trim() : '';
+    const startEl = document.getElementById('migrantDateStart');
+    const endEl = document.getElementById('migrantDateEnd');
+    const startDate = startEl ? String(startEl.value || '').trim() : '';
+    const endDate = endEl ? String(endEl.value || '').trim() : '';
 
-    if (!term) {
-        migrantFilteredData = [...migrantRawData];
-    } else {
-        migrantFilteredData = migrantRawData.filter(d =>
-            d.hn.toLowerCase().includes(term) ||
-            d.tno.toLowerCase().includes(term) ||
-            d.name.toLowerCase().includes(term) ||
-            d.outcome.toLowerCase().includes(term) ||
-            d.tb_site.toLowerCase().includes(term) ||
-            d.ward.toLowerCase().includes(term) ||
-            d.nation.toLowerCase().includes(term) ||
-            d.sex.toLowerCase().includes(term) ||
-            d.hiv.toLowerCase().includes(term)
-        );
+    migrantFilteredData = migrantRawData.filter(d => {
+        if (startDate || endDate) {
+            const dt = d.date_rx_raw || (d.date_rx && d.date_rx !== '-' ? d.date_rx : '');
+            if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return false;
+            if (startDate && dt < startDate) return false;
+            if (endDate && dt > endDate) return false;
+        }
+        if (term) {
+            return (
+                d.hn.toLowerCase().includes(term) ||
+                d.tno.toLowerCase().includes(term) ||
+                d.name.toLowerCase().includes(term) ||
+                d.outcome.toLowerCase().includes(term) ||
+                d.tb_site.toLowerCase().includes(term) ||
+                d.ward.toLowerCase().includes(term) ||
+                d.nation.toLowerCase().includes(term) ||
+                d.sex.toLowerCase().includes(term) ||
+                d.hiv.toLowerCase().includes(term)
+            );
+        }
+        return true;
+    });
+
+    const banner = document.getElementById('migrantStatusBanner');
+    if (banner) {
+        if (startDate || endDate) {
+            let rangeTxt = '';
+            if (startDate && endDate) rangeTxt = `ตั้งแต่ <strong>${escapeHtml(startDate)}</strong> ถึง <strong>${escapeHtml(endDate)}</strong>`;
+            else if (startDate) rangeTxt = `ตั้งแต่วันที่ <strong>${escapeHtml(startDate)}</strong> เป็นต้นไป`;
+            else if (endDate) rangeTxt = `ถึงวันที่ <strong>${escapeHtml(endDate)}</strong>`;
+            banner.style.display = 'flex';
+            banner.innerHTML = `
+                <div>📅 <strong>กรองข้อมูลตาม Date Record:</strong> ${rangeTxt} — พบ <strong>${migrantFilteredData.length.toLocaleString()}</strong> คน (จากทั้งหมด ${migrantRawData.length.toLocaleString()} คน)</div>
+                <button type="button" id="btnClearMigBannerFilter" style="background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28); color: #fff; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500;">🔄 แสดงทั้งหมด</button>
+            `;
+            const clrBtn = document.getElementById('btnClearMigBannerFilter');
+            if (clrBtn) clrBtn.addEventListener('click', resetMigrantDateFilter);
+        } else {
+            banner.style.display = 'none';
+        }
     }
 
     updateSummaryCards();
@@ -3144,9 +3261,9 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
         return counts[b] - counts[a];
     });
 
-    const vibrantPalette = ['#10b981', '#14b8a6', '#f59e0b', '#38bdf8', '#a855f7', '#f43f5e', '#84cc16', '#06b6d4'];
+    const vibrantPalette = ['#e07a8d', '#14b8a6', '#f59e0b', '#60a5fa', '#a855f7', '#10b981', '#f43f5e', '#c49184'];
     const getColorForKey = (key, idx) => {
-        if (key === 'ไม่ระบุ') return '#4b6b5f';
+        if (key === 'ไม่ระบุ') return '#6e5256';
         if (key.startsWith('ONTX')) return '#14b8a6';
         if (key.startsWith('Complete') || key.startsWith('Cured')) return '#10b981';
         if (key.startsWith('LTF')) return '#f59e0b';
@@ -3161,11 +3278,11 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
         if (total === 0) {
             createOrUpdateChart(canvasId, chartType === 'bar' ? 'bar' : 'doughnut', {
                 labels: ['ไม่พบข้อมูล'],
-                datasets: [{ data: chartType === 'bar' ? [0] : [1], backgroundColor: ['#335246'], borderWidth: 0 }]
+                datasets: [{ data: chartType === 'bar' ? [0] : [1], backgroundColor: ['#56383d'], borderWidth: 0 }]
             }, {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { display: chartType !== 'bar', position: 'bottom', labels: { color: '#9ec5b5' } } }
+                plugins: { legend: { display: chartType !== 'bar', position: 'bottom', labels: { color: '#cfaeb2' } } }
             });
         } else {
             const isBar = chartType === 'bar';
@@ -3186,7 +3303,7 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
                         labels: {
                             padding: 12,
                             font: { size: 11.5, weight: '500' },
-                            color: '#d1fae5'
+                            color: '#f9e4e2'
                         }
                     },
                     tooltip: {
@@ -3205,12 +3322,12 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
                 options.scales = {
                     x: {
                         grid: { display: false },
-                        ticks: { color: '#d1fae5', font: { size: 11, weight: '500' }, maxRotation: 28, minRotation: 0 }
+                        ticks: { color: '#f9e4e2', font: { size: 11, weight: '500' }, maxRotation: 28, minRotation: 0 }
                     },
                     y: {
                         beginAtZero: true,
-                        grid: { color: 'rgba(40, 89, 72, 0.45)' },
-                        ticks: { precision: 0, color: '#9ec5b5', callback: v => v.toLocaleString() + ' คน' }
+                        grid: { color: 'rgba(120, 78, 85, 0.42)' },
+                        ticks: { precision: 0, color: '#cfaeb2', callback: v => v.toLocaleString() + ' คน' }
                     }
                 };
             } else {
@@ -3251,7 +3368,7 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
             <td style="text-align:center; color: var(--text-muted); font-weight:500;">${idx + 1}</td>
             <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${dotColor};margin-right:7px;"></span><strong>${k}</strong></td>
             <td style="text-align:right; font-weight:600;">${cnt.toLocaleString()}</td>
-            <td style="text-align:right; font-weight:600; color:${dotColor === '#4b6b5f' ? '#9ec5b5' : dotColor};">${pct}%</td>
+            <td style="text-align:right; font-weight:600; color:${dotColor === '#6e5256' ? '#cfaeb2' : dotColor};">${pct}%</td>
         </tr>`;
     }).join('');
 
@@ -3260,7 +3377,7 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
             <td style="text-align:center;"><strong>รวม</strong></td>
             <td><strong>รวมทั้งหมด</strong></td>
             <td style="text-align:right; font-weight:700;">${total.toLocaleString()} คน</td>
-            <td style="text-align:right; font-weight:700; color:#34d399;">100.0%</td>
+            <td style="text-align:right; font-weight:700; color:#f4a3b1;">100.0%</td>
         </tr>`;
     }
 }

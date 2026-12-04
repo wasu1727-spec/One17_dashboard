@@ -5,7 +5,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>รายงานข้อมูลการขึ้นทะเบียนผู้ป่วยวัณโรค (TB) | โรงพยาบาลเชียงรายประชานุเคราะห์</title>
-    <link rel="stylesheet" href="style.css?v=42">
+    <link rel="stylesheet" href="style.css?v=46">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -594,6 +594,30 @@
                         </div>
                     </div>
 
+                    <!-- แถบกรองข้อมูลตามช่วงวันที่ (Date Record / Date_rx) -->
+                    <div id="migrantDateFilterBar" class="migrant-date-filter-bar">
+                        <div class="migrant-date-title">
+                            <span>📅 แสดงข้อมูลตามช่วงวันที่ (Date Record / Date_rx):</span>
+                        </div>
+                        <div class="migrant-date-controls">
+                            <div class="migrant-date-input-group">
+                                <label for="migrantDateStart">ตั้งแต่วันที่:</label>
+                                <input type="date" id="migrantDateStart" class="filter-input migrant-date-input" title="เลือกวันที่เริ่มต้น">
+                            </div>
+                            <div class="migrant-date-input-group">
+                                <label for="migrantDateEnd">ถึงวันที่:</label>
+                                <input type="date" id="migrantDateEnd" class="filter-input migrant-date-input" title="เลือกวันที่สิ้นสุด">
+                            </div>
+                            <div class="migrant-date-presets">
+                                <button type="button" class="mig-preset-chip active" data-mig-preset="all">ทั้งหมด</button>
+                                <button type="button" class="mig-preset-chip" data-mig-preset="month">เดือนนี้</button>
+                                <button type="button" class="mig-preset-chip" data-mig-preset="days30">30 วันล่าสุด</button>
+                            </div>
+                            <button type="button" id="btnApplyMigrantDateFilter" class="btn-migrant-add" style="padding: 8px 14px; font-size: 13px;">📊 แสดงผลตามวันที่</button>
+                            <button type="button" id="btnResetMigrantDateFilter" class="btn-secondary" style="padding: 8px 12px; font-size: 12.5px;">🔄 ล้างวันที่</button>
+                        </div>
+                    </div>
+
                     <div id="migrantStatusBanner" class="filter-result-badge" style="display: none;"></div>
 
                     <!-- Row 1: Outcome, Tb_Site, Ward -->
@@ -987,6 +1011,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=51"></script>
+    <script src="script.js?v=54"></script>
 </body>
 </html>
