@@ -63,9 +63,9 @@
 
                 <div id="sidebarMainDataActions" class="filter-group main-data-actions-card">
                     <div class="sidebar-main-actions-title">📂 จัดการข้อมูลหลัก (Data)</div>
-                    <label for="excelFileInputSidebar" class="btn-import-sidebar">
+                    <button type="button" id="btnTriggerExcelImportSidebar" class="btn-import-sidebar">
                         <span class="icon">📥</span> นำเข้าไฟล์ Excel
-                    </label>
+                    </button>
                     <input type="file" id="excelFileInputSidebar" accept=".xlsx, .xls, .csv" style="display: none;">
                     <span id="importStatusSidebar" class="import-status"></span>
                     <button id="btnOpenSheetSettingsSidebar" type="button" class="btn-sidebar-outline">
@@ -995,6 +995,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=61"></script>
+    <script src="script.js?v=62"></script>
 </body>
 </html>

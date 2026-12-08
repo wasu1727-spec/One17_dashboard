@@ -2096,6 +2096,13 @@ function setupExcelImport() {
     const btnTestUrl = document.getElementById('btnTestWebAppUrl');
     const statusBox = document.getElementById('connectionStatusBox');
 
+    const btnTriggerImport = document.getElementById('btnTriggerExcelImportSidebar');
+    if (btnTriggerImport) {
+        btnTriggerImport.addEventListener('click', () => {
+            requestMainPasscode('main_import');
+        });
+    }
+
     if (inputHeader) {
         inputHeader.addEventListener('change', (e) => {
             if (e.target.files && e.target.files[0]) {
@@ -2447,7 +2454,7 @@ function normalizeExcelRow(row) {
 function setupClearAllData() {
     ['btnClearAllHeader', 'btnClearAllSidebar'].forEach(id => {
         const btn = document.getElementById(id);
-        if (btn) btn.addEventListener('click', handleClearAllData);
+        if (btn) btn.addEventListener('click', () => requestMainPasscode('main_clear_all'));
     });
 }
 
@@ -3579,6 +3586,7 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
 // MIGRANT DATA ENTRY MENU + PASSWORD GATE (5116) + FORM SAVE & EDIT
 // ==========================================================
 const MIGRANT_FORM_PASSCODE = '5116';
+const MAIN_DATA_PASSCODE = '6115';
 let migrantFormUnlocked = false;
 let editingMigrantIndex = null;
 let pendingMigrantAction = { type: 'add' };
@@ -3686,8 +3694,12 @@ function getNextMigrantAutoNum() {
     return Math.max(maxN, migrantRawData.length) + 1;
 }
 
+function requestMainPasscode(actionType) {
+    requestOpenMigrantForm({ type: actionType });
+}
+
 function requestOpenMigrantForm(actionObj = { type: 'add' }) {
-    // ล็อกฟอร์มไว้เสมอจนกว่าจะกรอกรหัสผ่าน 5116 ถูกต้อง
+    // ล็อกไว้เสมอจนกว่าจะกรอกรหัสผ่านถูกต้อง (5116 สำหรับ TB_Migrant, 6115 สำหรับนำเข้า/ลบข้อมูลหลัก)
     pendingMigrantAction = actionObj || { type: 'add' };
     migrantFormUnlocked = false;
     const fmModal = document.getElementById('migrantFormModal');
@@ -3696,6 +3708,25 @@ function requestOpenMigrantForm(actionObj = { type: 'add' }) {
     const pwModal = document.getElementById('migrantPasswordModal');
     const pwInput = document.getElementById('inputMigrantPassword');
     const pwErr = document.getElementById('migrantPasswordError');
+
+    if (pwModal) {
+        const titleEl = pwModal.querySelector('.modal-header h3');
+        const descEl = pwModal.querySelector('.modal-body p');
+        const confirmBtn = document.getElementById('confirmMigrantPasswordBtn');
+        if (pendingMigrantAction.type === 'main_import') {
+            if (titleEl) titleEl.textContent = '🔒 ยืนยันรหัสผ่านก่อนนำเข้าไฟล์ Excel';
+            if (descEl) descEl.innerHTML = 'กรุณากรอกรหัสผ่านเพื่อเปิดหน้าต่างเลือกไฟล์นำเข้าข้อมูล (<code>Data</code>)';
+            if (confirmBtn) confirmBtn.textContent = '🔓 ยืนยันนำเข้าข้อมูล';
+        } else if (pendingMigrantAction.type === 'main_clear_all') {
+            if (titleEl) titleEl.textContent = '🔒 ยืนยันรหัสผ่านก่อนลบข้อมูลทั้งหมด';
+            if (descEl) descEl.innerHTML = 'กรุณากรอกรหัสผ่านเพื่อดำเนินการ <strong>ลบข้อมูลทั้งหมด</strong>';
+            if (confirmBtn) confirmBtn.textContent = '🔓 ยืนยันลบข้อมูล';
+        } else {
+            if (titleEl) titleEl.textContent = '🔒 ยืนยันรหัสผ่านก่อนบันทึกข้อมูล';
+            if (descEl) descEl.innerHTML = 'กรุณากรอกรหัสผ่านเพื่อเปิดแบบฟอร์มบันทึกข้อมูลผู้ป่วยต่างด้าว (<code>TB_Migrant</code>)';
+            if (confirmBtn) confirmBtn.textContent = '🔓 ยืนยันเปิดฟอร์ม';
+        }
+    }
 
     if (pwInput) pwInput.value = '';
     if (pwErr) pwErr.style.display = 'none';
@@ -3945,11 +3976,16 @@ function setupMigrantEntryFeature() {
             e.preventDefault();
             const entered = pwInput ? String(pwInput.value || '').trim() : '';
 
-            if (entered !== MIGRANT_FORM_PASSCODE) {
+            const isMainAction = pendingMigrantAction && (pendingMigrantAction.type === 'main_import' || pendingMigrantAction.type === 'main_clear_all');
+            const expectedPasscode = isMainAction ? MAIN_DATA_PASSCODE : MIGRANT_FORM_PASSCODE;
+
+            if (entered !== expectedPasscode) {
                 migrantFormUnlocked = false;
                 if (pwErr) {
                     pwErr.style.display = 'block';
-                    pwErr.textContent = '❌ รหัสผ่านไม่ถูกต้อง! ไม่สามารถเปิดแบบฟอร์มบันทึกข้อมูลได้';
+                    pwErr.textContent = isMainAction
+                        ? '❌ รหัสผ่านไม่ถูกต้อง! ไม่สามารถดำเนินการได้'
+                        : '❌ รหัสผ่านไม่ถูกต้อง! ไม่สามารถเปิดแบบฟอร์มบันทึกข้อมูลได้';
                 }
                 const card = pwModal ? pwModal.querySelector('.modal-card') : null;
                 if (card && card.classList) {
@@ -3964,14 +4000,23 @@ function setupMigrantEntryFeature() {
                 return;
             }
 
-            // รหัสผ่าน 5116 ถูกต้อง -> ปิดหน้าต่างรหัสผ่านและเปิดหน้าที่ร้องขอ
-            migrantFormUnlocked = true;
             if (pwInput) pwInput.value = '';
             if (pwErr) pwErr.style.display = 'none';
             if (pwModal) pwModal.style.display = 'none';
-            if (pendingMigrantAction && pendingMigrantAction.type === 'all') {
+
+            if (pendingMigrantAction && pendingMigrantAction.type === 'main_import') {
+                // ไม่เก็บสิทธิ์ปลดล็อกค้างไว้ เพื่อให้ถามรหัส 6115 ทุกครั้งที่กด
+                migrantFormUnlocked = false;
+                const fileInput = document.getElementById('excelFileInputSidebar') || document.getElementById('excelFileInputHeader');
+                if (fileInput) fileInput.click();
+            } else if (pendingMigrantAction && pendingMigrantAction.type === 'main_clear_all') {
+                migrantFormUnlocked = false;
+                handleClearAllData();
+            } else if (pendingMigrantAction && pendingMigrantAction.type === 'all') {
+                migrantFormUnlocked = true;
                 openAllMigrantRecordsModal();
             } else {
+                migrantFormUnlocked = true;
                 openUnlockedMigrantForm();
             }
         });
