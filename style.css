@@ -2343,3 +2343,184 @@ body.theme-migrant .mig-outcome-toolbar .rx-dept-select {
     border-color: #df9fb8;
 }
 
+/* ========================================================
+   MOBILE & TABLET RESPONSIVE POLISH (<= 1024px / <= 768px / <= 480px)
+   ======================================================== */
+@media (max-width: 1024px) {
+    .main-content {
+        padding: 22px 24px;
+    }
+
+    .sidebar {
+        border-right: none;
+        box-shadow: 0 4px 16px rgba(4, 18, 13, 0.20);
+    }
+
+    .header-title-box {
+        min-width: 0;
+    }
+}
+
+@media (max-width: 768px) {
+    .main-content {
+        padding: 14px 12px 28px;
+    }
+
+    .sidebar {
+        padding: 14px 12px;
+        gap: 12px;
+    }
+
+    .dashboard-header {
+        padding: 16px;
+        margin-bottom: 14px;
+        border-radius: 14px;
+    }
+
+    .header-content {
+        gap: 14px;
+    }
+
+    .header-title-box {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .header-title-box h1 {
+        font-size: 17.5px;
+        line-height: 1.35;
+    }
+
+    .header-title-box .subtitle {
+        font-size: 12px;
+    }
+
+    .header-actions {
+        width: 100%;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    .header-total-card {
+        flex: 1;
+        min-width: 0;
+        padding: 10px 14px;
+    }
+
+    .total-card-number .number {
+        font-size: 22px;
+    }
+
+    .dataset-tabs-bar {
+        display: flex;
+        width: 100%;
+        gap: 6px;
+        padding: 5px;
+        margin-bottom: 16px;
+    }
+
+    .dataset-tab-btn {
+        flex: 1;
+        justify-content: center;
+        padding: 9px 10px;
+        font-size: 13px;
+        gap: 6px;
+        text-align: center;
+    }
+
+    .card {
+        padding: 16px 14px;
+        border-radius: 14px;
+    }
+
+    .card-header-toggle h3 {
+        font-size: 13.5px;
+    }
+
+    .migrant-toolbar {
+        width: 100%;
+    }
+
+    .migrant-toolbar > button {
+        flex: 1;
+        justify-content: center;
+    }
+
+    .migrant-date-filter-bar {
+        padding: 12px;
+        gap: 10px;
+    }
+
+    .migrant-date-controls {
+        width: 100%;
+        gap: 8px;
+    }
+
+    .migrant-date-input-group {
+        flex: 1 1 140px;
+        justify-content: space-between;
+    }
+
+    .migrant-date-input {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .rx-filter-toolbar {
+        gap: 6px;
+    }
+
+    .rx-dept-select {
+        margin-left: 0;
+        max-width: 100%;
+        width: 100%;
+    }
+
+    .opd-summary-table th,
+    .opd-summary-table td {
+        padding: 8px 10px;
+        font-size: 12.5px;
+    }
+
+    .migrant-all-modal-card {
+        width: 98%;
+        max-height: 94vh;
+    }
+
+    .modal-header,
+    .modal-body,
+    .modal-footer {
+        padding: 14px 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .date-range-inputs {
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .dataset-tab-btn {
+        font-size: 12.2px;
+        padding: 8px 6px;
+    }
+
+    .dataset-tab-btn .tab-icon {
+        display: none;
+    }
+
+    .header-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .header-buttons-group {
+        width: 100%;
+    }
+
+    .btn-import-header {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
