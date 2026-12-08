@@ -253,6 +253,7 @@ window.parseGoogleSheetJSONP = function(response) {
             let summary = getVal(row, 'SUMMARY') || '-';
             let regis_type = getVal(row, 'REGIS_TYPE') || '-';
             let classify = getVal(row, 'CLASSIFY') || '-';
+            let afb_result = getVal(row, 'AFB_RESULT') || '-';
             let occ_name_th = getVal(row, 'OCC_NAME_TH') || getVal(row, 'OCC_NAME') || getVal(row, 'OCCUPATION') || '-';
             let group_age_y = getVal(row, 'GROUP_AGE_Y') || getVal(row, 'GROUP_AGE') || getVal(row, 'AGE_GROUP') || getVal(row, 'AGE_Y') || '-';
 
@@ -274,6 +275,7 @@ window.parseGoogleSheetJSONP = function(response) {
                 summary: summary,
                 regis_type: regis_type,
                 classify: classify,
+                afb_result: afb_result,
                 occ_name_th: occ_name_th,
                 group_age_y: group_age_y
             };
@@ -401,146 +403,62 @@ function initFilters() {
 }
 
 function initCalendarFilter(minDate, maxDate) {
-    const calendarInlineEl = document.getElementById('calendarInline');
     const dateStartEl = document.getElementById('dateStart');
     const dateEndEl = document.getElementById('dateEnd');
-    const wrapperEl = document.getElementById('calendarInlineWrapper');
-    const btnToggle = document.getElementById('btnToggleCalendarView');
-    const toggleText = document.getElementById('toggleCalendarText');
-    const toggleIcon = document.getElementById('toggleCalendarIcon');
 
-    // ผูก event ของปุ่มเพียงครั้งเดียว (initFilters ถูกเรียกซ้ำหลังนำเข้า Excel)
-    calendarRange = { min: minDate, max: maxDate };
-    const presetChips = document.querySelectorAll('.preset-chip');
-    if (!calendarListenersBound) {
-        calendarListenersBound = true;
-
-        // ปุ่มสลับแสดง / ย่อปฏิทิน
-        if (btnToggle && wrapperEl) {
-            btnToggle.addEventListener('click', () => {
-                const isHidden = wrapperEl.classList.toggle('collapsed');
-                if (toggleText) toggleText.textContent = isHidden ? 'แสดงปฏิทิน' : 'ย่อปฏิทิน';
-                if (toggleIcon) toggleIcon.textContent = isHidden ? '📅' : '📆';
-            });
+    // ซ่อน/ตัดส่วนปฏิทินทะเบียน ตัวกรองแผนก สัญชาติ และกลุ่มเสี่ยงออก (กรณีเบราว์เซอร์จำ index.html เก่า)
+    const oldCalWrap = document.getElementById('calendarInlineWrapper');
+    if (oldCalWrap) oldCalWrap.remove();
+    const oldToggleBtn = document.getElementById('btnToggleCalendarView');
+    if (oldToggleBtn) oldToggleBtn.remove();
+    ['opdFilter', 'nationFilter', 'riskGroupFilter'].forEach(fid => {
+        const el = document.getElementById(fid);
+        if (el && el.closest) {
+            const fg = el.closest('.filter-group');
+            if (fg) fg.remove();
         }
+    });
 
-        // ปุ่มลัดเลือกช่วงเวลา (Quick Presets)
-        presetChips.forEach(chip => {
-            chip.addEventListener('click', () => {
-                presetChips.forEach(c => c.classList.remove('active'));
-                chip.classList.add('active');
-
-                const preset = chip.getAttribute('data-preset');
-                applyDatePreset(preset, calendarRange.min, calendarRange.max);
-            });
-        });
-    }
-
-    // ล้างปฏิทินเดิมก่อนสร้างใหม่
+    // ล้าง instance ปฏิทินเดิมหากมี
     [inlineFlatpickrInstance, startFlatpickrInstance, endFlatpickrInstance].forEach(inst => {
         if (inst && typeof inst.destroy === 'function') inst.destroy();
     });
     inlineFlatpickrInstance = startFlatpickrInstance = endFlatpickrInstance = null;
 
-    const thaiLocale = {
-        firstDayOfWeek: 0,
-        weekdays: {
-            shorthand: ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"],
-            longhand: ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"]
-        },
-        months: {
-            shorthand: ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."],
-            longhand: ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"]
-        },
-        rangeSeparator: " ถึง "
-    };
+    calendarRange = { min: minDate, max: maxDate };
+    const presetChips = document.querySelectorAll('.preset-chip');
 
-    if (typeof flatpickr !== 'undefined') {
-        try {
-            // 1. ปฏิทินแสดงบนหน้าจอ (Visual Inline Calendar)
-            if (calendarInlineEl) {
-                inlineFlatpickrInstance = flatpickr(calendarInlineEl, {
-                    inline: true,
-                    mode: "range",
-                    dateFormat: "Y-m-d",
-                    minDate: minDate || undefined,
-                    maxDate: maxDate || undefined,
-                    defaultDate: [minDate || "2025-10-01", maxDate || "2026-10-17"],
-                    locale: thaiLocale,
-                    onChange: function(selectedDates, dateStr, instance) {
-                        presetChips.forEach(c => c.classList.remove('active'));
+    if (dateStartEl) {
+        dateStartEl.type = 'date';
+        if (minDate) dateStartEl.min = minDate;
+        if (maxDate) dateStartEl.max = maxDate;
+        dateStartEl.value = minDate || '';
+    }
+    if (dateEndEl) {
+        dateEndEl.type = 'date';
+        if (minDate) dateEndEl.min = minDate;
+        if (maxDate) dateEndEl.max = maxDate;
+        dateEndEl.value = maxDate || '';
+    }
 
-                        if (selectedDates.length === 2) {
-                            const d1 = instance.formatDate(selectedDates[0], "Y-m-d");
-                            const d2 = instance.formatDate(selectedDates[1], "Y-m-d");
-                            if (dateStartEl) dateStartEl.value = d1;
-                            if (dateEndEl) dateEndEl.value = d2;
-                            if (startFlatpickrInstance) startFlatpickrInstance.setDate(d1, false);
-                            if (endFlatpickrInstance) endFlatpickrInstance.setDate(d2, false);
-                        } else if (selectedDates.length === 1) {
-                            const d1 = instance.formatDate(selectedDates[0], "Y-m-d");
-                            if (dateStartEl) dateStartEl.value = d1;
-                            if (dateEndEl) dateEndEl.value = '';
-                            if (startFlatpickrInstance) startFlatpickrInstance.setDate(d1, false);
-                        }
-                    }
-                });
-            }
+    if (!calendarListenersBound) {
+        calendarListenersBound = true;
 
-            // 2. ปฏิทินแบบ Pop-up เมื่อคลิกช่อง "ตั้งแต่วันที่"
-            if (dateStartEl) {
-                startFlatpickrInstance = flatpickr(dateStartEl, {
-                    dateFormat: "Y-m-d",
-                    minDate: minDate || undefined,
-                    maxDate: maxDate || undefined,
-                    defaultDate: minDate || "2025-10-01",
-                    locale: thaiLocale,
-                    onChange: function(selectedDates, dateStr) {
-                        presetChips.forEach(c => c.classList.remove('active'));
-                        if (inlineFlatpickrInstance && dateStr) {
-                            const currentEnd = dateEndEl ? dateEndEl.value : '';
-                            if (currentEnd) {
-                                inlineFlatpickrInstance.setDate([dateStr, currentEnd], false);
-                            } else {
-                                inlineFlatpickrInstance.setDate([dateStr], false);
-                            }
-                        }
-                    }
-                });
-            }
+        presetChips.forEach(chip => {
+            chip.addEventListener('click', () => {
+                presetChips.forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+                const preset = chip.getAttribute('data-preset');
+                applyDatePreset(preset, calendarRange.min, calendarRange.max);
+            });
+        });
 
-            // 3. ปฏิทินแบบ Pop-up เมื่อคลิกช่อง "ถึงวันที่"
-            if (dateEndEl) {
-                endFlatpickrInstance = flatpickr(dateEndEl, {
-                    dateFormat: "Y-m-d",
-                    minDate: minDate || undefined,
-                    maxDate: maxDate || undefined,
-                    defaultDate: maxDate || "2026-10-17",
-                    locale: thaiLocale,
-                    onChange: function(selectedDates, dateStr) {
-                        presetChips.forEach(c => c.classList.remove('active'));
-                        if (inlineFlatpickrInstance && dateStr) {
-                            const currentStart = dateStartEl ? dateStartEl.value : '';
-                            if (currentStart) {
-                                inlineFlatpickrInstance.setDate([currentStart, dateStr], false);
-                            }
-                        }
-                    }
-                });
-            }
-
-            // กำหนดค่าเริ่มต้น
-            if (dateStartEl) dateStartEl.value = minDate || '2025-10-01';
-            if (dateEndEl) dateEndEl.value = maxDate || '2026-10-17';
-            if (inlineFlatpickrInstance) {
-                inlineFlatpickrInstance.setDate([minDate || '2025-10-01', maxDate || '2026-10-17'], false);
-            }
-        } catch (err) {
-            console.error("Flatpickr Error:", err);
-            initFallbackCalendar(minDate, maxDate);
-        }
-    } else {
-        initFallbackCalendar(minDate, maxDate);
+        const onDateChange = () => {
+            presetChips.forEach(c => c.classList.remove('active'));
+            applyFilters();
+        };
+        if (dateStartEl) dateStartEl.addEventListener('change', onDateChange);
+        if (dateEndEl) dateEndEl.addEventListener('change', onDateChange);
     }
 }
 
@@ -551,8 +469,8 @@ function applyDatePreset(preset, minDate, maxDate) {
     let end = '';
 
     if (preset === 'all') {
-        start = minDate || '2025-10-01';
-        end = maxDate || '2026-10-17';
+        start = minDate || '';
+        end = maxDate || '';
     } else if (preset === 'oct25') {
         start = '2025-10-01';
         end = '2025-10-31';
@@ -572,13 +490,7 @@ function applyDatePreset(preset, minDate, maxDate) {
 
     if (dateStartEl) dateStartEl.value = start;
     if (dateEndEl) dateEndEl.value = end;
-
-    if (inlineFlatpickrInstance && start && end) {
-        inlineFlatpickrInstance.setDate([start, end], false);
-        inlineFlatpickrInstance.jumpToDate(start);
-    }
-    if (startFlatpickrInstance && start) startFlatpickrInstance.setDate(start, false);
-    if (endFlatpickrInstance && end) endFlatpickrInstance.setDate(end, false);
+    applyFilters();
 }
 
 function initFallbackCalendar(minDate, maxDate) {
@@ -677,7 +589,7 @@ function resetFilters() {
         statusBadge.style.display = 'none';
     }
 
-    // รีเซ็ตปฏิทินและปุ่มลัด
+    // รีเซ็ตช่วงวันที่กลับไปค่าเริ่มต้นและปุ่มลัด
     const validDates = rawData
         .map(d => d.date)
         .filter(dt => dt && dt !== '-' && /^\d{4}-\d{2}-\d{2}$/.test(dt))
@@ -685,12 +597,8 @@ function resetFilters() {
     const minDate = validDates.length > 0 ? validDates[0] : '';
     const maxDate = validDates.length > 0 ? validDates[validDates.length - 1] : '';
 
-    if (inlineFlatpickrInstance && minDate && maxDate) {
-        inlineFlatpickrInstance.setDate([minDate, maxDate], false);
-        inlineFlatpickrInstance.jumpToDate(minDate);
-    }
-    if (startFlatpickrInstance && minDate) startFlatpickrInstance.setDate(minDate, false);
-    if (endFlatpickrInstance && maxDate) endFlatpickrInstance.setDate(maxDate, false);
+    if (start) start.value = minDate;
+    if (end) end.value = maxDate;
 
     document.querySelectorAll('.preset-chip').forEach(c => {
         if (c.getAttribute('data-preset') === 'all') c.classList.add('active');
@@ -741,7 +649,7 @@ function updateDashboard() {
         updateCategoryTable('summary', 'summaryTableBody', 'summaryTableFoot');
         updateCategoryTable('regis_type', 'regisTypeTableBody', 'regisTypeTableFoot');
         updateCategoryTable('classify', 'classifyTableBody', 'classifyTableFoot');
-        updateCategoryTable('occ_name_th', 'occNameTableBody', 'occNameTableFoot');
+        updateCategoryTable('afb_result', 'occNameTableBody', 'occNameTableFoot');
     } catch (err) {
         console.error("Chart Error:", err);
     }
@@ -1534,10 +1442,10 @@ function createOrUpdateChart(chartId, type, data, options) {
         return;
     }
     
-    // ตั้งค่าสีเริ่มต้นให้เข้ากับโทนสีของแท็บ (เขียวสบายตา vs ชมพูเบสเข้ม)
+    // ตั้งค่าสีเริ่มต้นให้เข้ากับโทนสีของแท็บ (เขียวสบายตา vs ชมพูอ่อนตัวหนังสือคมชัด)
     if (activeDatasetTab === 'migrant') {
-        Chart.defaults.color = '#d9b8bc';
-        Chart.defaults.borderColor = '#56383d';
+        Chart.defaults.color = '#3b1824';
+        Chart.defaults.borderColor = '#e9bed0';
     } else {
         Chart.defaults.color = '#a7cbbd';
         Chart.defaults.borderColor = '#285948';
@@ -1683,9 +1591,9 @@ function updateCharts() {
         '#06b6d4', '#a855f7', '#f97316', '#10b981', '#64748b'
     ]);
 
-    // 10. OCC_NAME_TH Chart (อาชีพของผู้ป่วย - Top 5)
-    renderCategoryChart('occNameChart', 'occ_name_th', 'bar', [
-        '#0284c7', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b'
+    // 10. AFB_RESULT Chart (ผลตรวจเสมหะ AFB_RESULT)
+    renderCategoryChart('occNameChart', 'afb_result', 'bar', [
+        '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#64748b'
     ]);
 }
 
@@ -2435,6 +2343,7 @@ async function handleExcelFile(file) {
                 let summary = getField(row, ['SUMMARY', 'ผลสรุป']) || '-';
                 let regis_type = getField(row, ['REGIS_TYPE', 'ประเภทการขึ้นทะเบียน']) || '-';
                 let classify = getField(row, ['CLASSIFY', 'การจำแนก']) || '-';
+                let afb_result = getField(row, ['AFB_RESULT', 'ผลตรวจเสมหะ']) || '-';
                 let occ_name_th = getField(row, ['OCC_NAME_TH', 'OCC_NAME', 'OCCUPATION', 'อาชีพ']) || '-';
                 let group_age_y = getField(row, ['GROUP_AGE_Y', 'GROUP_AGE', 'AGE_GROUP', 'กลุ่มอายุ', 'AGE_Y']) || '-';
 
@@ -2458,6 +2367,7 @@ async function handleExcelFile(file) {
                     summary: summary,
                     regis_type: regis_type,
                     classify: classify,
+                    afb_result: afb_result,
                     occ_name_th: occ_name_th,
                     group_age_y: group_age_y
                 });
@@ -2708,6 +2618,7 @@ function setupDatasetTabs() {
 
     if (btnMain) btnMain.addEventListener('click', () => switchDatasetTab('main'));
     if (btnMig) btnMig.addEventListener('click', () => switchDatasetTab('migrant'));
+    updateSidebarForActiveTab();
 
     if (!migrantControlsBound) {
         migrantControlsBound = true;
@@ -2748,7 +2659,7 @@ function setupDatasetTabs() {
             });
         };
 
-        bindMigToggle('btnMigOutcomeChart', 'btnMigOutcomeTable', 'migOutcomeChartCont', 'migOutcomeTableCont', () => renderMigrantField('outcome', 'migOutcomeChart', 'migOutcomeTbody', 'migOutcomeTfoot', 'bar'));
+        bindMigToggle('btnMigOutcomeChart', 'btnMigOutcomeTable', 'migOutcomeChartCont', 'migOutcomeTableCont', () => updateMigOutcomeChartAndTable());
         bindMigToggle('btnMigSiteChart', 'btnMigSiteTable', 'migSiteChartCont', 'migSiteTableCont', () => renderMigrantField('tb_site', 'migSiteChart', 'migSiteTbody', 'migSiteTfoot', 'doughnut'));
         bindMigToggle('btnMigWardChart', 'btnMigWardTable', 'migWardChartCont', 'migWardTableCont', () => renderMigrantField('ward', 'migWardChart', 'migWardTbody', 'migWardTfoot', 'doughnut'));
         bindMigToggle('btnMigNationChart', 'btnMigNationTable', 'migNationChartCont', 'migNationTableCont', () => renderMigrantField('nation', 'migNationChart', 'migNationTbody', 'migNationTfoot', 'doughnut'));
@@ -2774,6 +2685,11 @@ function ensureMigrantDomFallback() {
     if (sumCont && sumCont.parentElement) {
         const h3 = sumCont.parentElement.querySelector('h3');
         if (h3) h3.textContent = '🔬 ผลสรุปแล็ป (TB_site)';
+    }
+    const occCont = document.getElementById('occNameChartContainer');
+    if (occCont && occCont.parentElement) {
+        const h3 = occCont.parentElement.querySelector('h3');
+        if (h3) h3.textContent = '🔬 ผลตรวจเสมหะ (AFB_RESULT)';
     }
     const tabMigSpan = document.querySelector('#tabBtnMigrantData span:nth-child(2)');
     if (tabMigSpan) tabMigSpan.textContent = 'ผู้ป่วยต่างด้าว (TB_Migrant)';
@@ -2877,10 +2793,10 @@ function switchDatasetTab(tabName) {
         const st = document.createElement('style');
         st.id = 'migrantDarkPinkBeigeFallbackStyle';
         st.textContent = `
-            body.theme-migrant{--bg-color:#4d3236;--surface-color:#5b3c41;--border-color:#7a5259;--text-main:#fff5f4;--text-muted:#e2c6ca;--primary:#e88497;--primary-hover:#d46a7e;background-color:#4d3236 !important;color:#fff5f4 !important;}
-            body.theme-migrant .sidebar{background:linear-gradient(180deg,#3c262a 0%,#482e32 100%) !important;border-right-color:#754e55 !important;}
-            body.theme-migrant .card,body.theme-migrant .chart-card{background-color:#5b3c41 !important;border-color:#7a5259 !important;}
-            body.theme-migrant .dashboard-header{background:linear-gradient(135deg,rgba(98,65,71,0.94),rgba(74,48,52,0.96)) !important;border-color:#7a5259 !important;}
+            body.theme-migrant{--bg-color:#fce8ef;--surface-color:#fff7fa;--border-color:#e9bed0;--text-main:#3b1824;--text-muted:#6d3c4d;--primary:#d9487b;--primary-hover:#be3566;background-color:#fce8ef !important;color:#3b1824 !important;}
+            body.theme-migrant .sidebar{background:linear-gradient(180deg,#f8d7e3 0%,#fce5ee 100%) !important;border-right-color:#e4b2c5 !important;}
+            body.theme-migrant .card,body.theme-migrant .chart-card{background-color:#fff7fa !important;border-color:#e9bed0 !important;}
+            body.theme-migrant .dashboard-header{background:linear-gradient(135deg,#fff8fb,#fadce7) !important;border-color:#e7b8ca !important;}
         `;
         if (document.head) document.head.appendChild(st);
     }
@@ -2930,20 +2846,29 @@ function updateSidebarForActiveTab() {
         notice.className = 'sidebar-migrant-notice';
         notice.style.display = 'none';
         notice.innerHTML = `
-            <strong style="color:#6ee7b7; display:block; margin-bottom:4px;">🌏 โหมดผู้ป่วยต่างด้าว (TB_Migrant)</strong>
-            กำลังแสดงสรุปกราฟและตารางสถิติทั้ง 6 หมวดจากชีต <code>TB_Migrant</code> แยกต่างหาก
+            <strong style="color:#f4a3b1; display:block; margin-bottom:4px;">🌏 โหมดผู้ป่วยต่างด้าว (TB_Migrant)</strong>
+            กำลังแสดงสรุปกราฟและสถิติทั้ง 6 หมวดจากชีต <code>TB_Migrant</code> แยกต่างหาก
         `;
-        const h3 = filtersBox.querySelector('h3');
-        if (h3) h3.insertAdjacentElement('afterend', notice);
-        else filtersBox.prepend(notice);
+        filtersBox.prepend(notice);
     }
 
     const isMig = activeDatasetTab === 'migrant';
     notice.style.display = isMig ? 'block' : 'none';
 
-    // ซ่อนเฉพาะตัวกรองของชีตหลัก แต่คงส่วนนำเข้า/ตั้งค่าไว้ด้านล่าง
+    // แยกเมนูอย่างชัดเจน:
+    // - แท็บข้อมูลผู้ป่วยหลัก: แสดงเฉพาะตัวกรองตามวันที่ + นำเข้าข้อมูล/ลบข้อมูลหลัก
+    // - แท็บผู้ป่วยต่างด้าว: แสดงเฉพาะเมนูจัดการข้อมูล TB_Migrant และปุ่มบน Header
+    const mainActionsCard = document.getElementById('sidebarMainDataActions');
+    if (mainActionsCard) mainActionsCard.style.display = isMig ? 'none' : 'flex';
+
+    const migMenuCard = document.getElementById('sidebarMigrantMenuCard') || filtersBox.querySelector('.import-group');
+    if (migMenuCard) migMenuCard.style.display = isMig ? 'flex' : 'none';
+
+    const headerActions = document.getElementById('headerMigrantActions') || document.querySelector('.header-buttons-group');
+    if (headerActions) headerActions.style.display = isMig ? 'flex' : 'none';
+
     Array.from(filtersBox.children || []).forEach(el => {
-        if (el.tagName === 'H3' || el.id === 'sidebarMigrantNotice' || el.classList.contains('import-group')) return;
+        if (el.id === 'sidebarMigrantNotice' || el.id === 'sidebarMigrantMenuCard' || el.classList.contains('import-group')) return;
         el.style.display = isMig ? 'none' : '';
     });
 }
@@ -3236,8 +3161,276 @@ function applyMigrantSearch() {
     updateMigrantDashboard();
 }
 
+let migOutcomeWardMode = 'ward'; // 'ward' (แยกตาม Ward) | 'total' (รวมทั้งหมด)
+let migOutcomeControlsBound = false;
+
+function setupMigOutcomeWardControls() {
+    if (migOutcomeControlsBound) return;
+    migOutcomeControlsBound = true;
+
+    const chips = document.querySelectorAll('.mig-ward-chip');
+    const select = document.getElementById('migOutcomeWardSelect');
+
+    chips.forEach(chip => {
+        chip.addEventListener('click', () => {
+            chips.forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+            migOutcomeWardMode = chip.getAttribute('data-mig-ward-mode') || 'ward';
+            updateMigOutcomeChartAndTable();
+        });
+    });
+
+    if (select) {
+        select.addEventListener('change', () => {
+            updateMigOutcomeChartAndTable();
+        });
+    }
+}
+
+function populateMigOutcomeWardSelect() {
+    setupMigOutcomeWardControls();
+    const select = document.getElementById('migOutcomeWardSelect');
+    if (!select) return;
+    const prev = select.value || 'all';
+    const wards = [...new Set(migrantFilteredData.map(d => d.ward || 'ไม่ระบุ'))].sort((a, b) => {
+        if (a === 'ไม่ระบุ') return 1;
+        if (b === 'ไม่ระบุ') return -1;
+        return a.localeCompare(b);
+    });
+
+    select.innerHTML = '<option value="all">ทุก Ward (ทั้งหมด)</option>';
+    wards.forEach(w => {
+        const opt = document.createElement('option');
+        opt.value = w;
+        opt.textContent = w === 'ไม่ระบุ' ? '⚪ ไม่ระบุ Ward' : `🏥 ${w}`;
+        select.appendChild(opt);
+    });
+
+    if ([...select.options].some(o => o.value === prev)) {
+        select.value = prev;
+    }
+}
+
+function updateMigOutcomeChartAndTable() {
+    const select = document.getElementById('migOutcomeWardSelect');
+    const selectedWard = select ? select.value : 'all';
+    const rows = selectedWard === 'all'
+        ? migrantFilteredData
+        : migrantFilteredData.filter(d => (d.ward || 'ไม่ระบุ') === selectedWard);
+
+    const total = rows.length;
+    const outcomeMap = {};
+    const wardTotals = {};
+
+    rows.forEach(d => {
+        const out = d.outcome || 'ไม่ระบุ';
+        const w = d.ward || 'ไม่ระบุ';
+        if (!outcomeMap[out]) outcomeMap[out] = { total: 0, byWard: {} };
+        outcomeMap[out].total++;
+        outcomeMap[out].byWard[w] = (outcomeMap[out].byWard[w] || 0) + 1;
+        wardTotals[w] = (wardTotals[w] || 0) + 1;
+    });
+
+    const sortedOutcomes = Object.keys(outcomeMap).sort((a, b) => {
+        if (a === 'ไม่ระบุ' && b !== 'ไม่ระบุ') return 1;
+        if (b === 'ไม่ระบุ' && a !== 'ไม่ระบุ') return -1;
+        return outcomeMap[b].total - outcomeMap[a].total;
+    });
+
+    const sortedWards = Object.keys(wardTotals).sort((a, b) => {
+        if (a === 'ไม่ระบุ') return 1;
+        if (b === 'ไม่ระบุ') return -1;
+        return wardTotals[b] - wardTotals[a];
+    });
+
+    const wardColor = (w, idx) => {
+        const up = w.toUpperCase();
+        if (w === 'ไม่ระบุ') return '#a98594';
+        if (up.startsWith('OPD')) return '#059669';
+        if (up.startsWith('IPD')) return '#d97706';
+        const extra = ['#2563eb', '#7c3aed', '#d9487b', '#0d9488'];
+        return extra[idx % extra.length];
+    };
+
+    const outcomeColor = (key, idx) => {
+        if (key === 'ไม่ระบุ') return '#a98594';
+        if (key.startsWith('ONTX')) return '#0d9488';
+        if (key.startsWith('Complete') || key.startsWith('Cured')) return '#059669';
+        if (key.startsWith('LTF')) return '#d97706';
+        if (key.startsWith('Died') || key.startsWith('Fail')) return '#dc2626';
+        if (key.startsWith('TOUT')) return '#7c3aed';
+        const extra = ['#d9487b', '#2563eb', '#059669', '#d97706'];
+        return extra[idx % extra.length];
+    };
+
+    // 1. วาดกราฟแท่ง Outcome (แยกตาม Ward หรือ รวมทั้งหมด)
+    const canvas = document.getElementById('migOutcomeChart');
+    if (canvas) {
+        if (total === 0) {
+            createOrUpdateChart('migOutcomeChart', 'bar', {
+                labels: ['ไม่พบข้อมูล'],
+                datasets: [{ data: [0], backgroundColor: ['#dfbac8'], borderWidth: 0 }]
+            }, { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } });
+        } else {
+            const labels = sortedOutcomes.map(k => {
+                const pct = ((outcomeMap[k].total / total) * 100).toFixed(1);
+                return `${k} (${pct}%)`;
+            });
+
+            const useWardBreakdown = (migOutcomeWardMode === 'ward') && (selectedWard === 'all');
+
+            if (useWardBreakdown) {
+                const datasets = sortedWards.map((w, idx) => ({
+                    label: w === 'ไม่ระบุ' ? 'ไม่ระบุ Ward' : `Ward: ${w}`,
+                    data: sortedOutcomes.map(out => outcomeMap[out].byWard[w] || 0),
+                    backgroundColor: wardColor(w, idx),
+                    borderRadius: 4
+                }));
+
+                createOrUpdateChart('migOutcomeChart', 'bar', { labels, datasets }, {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: { boxWidth: 10, boxHeight: 10, padding: 10, font: { size: 11, weight: '600' }, color: '#3b1824' }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: items => {
+                                    const k = sortedOutcomes[items[0].dataIndex];
+                                    const tot = outcomeMap[k].total;
+                                    const pct = ((tot / total) * 100).toFixed(1);
+                                    return `${k} — รวม ${tot.toLocaleString()} คน (${pct}%)`;
+                                },
+                                label: ctx => {
+                                    const cnt = ctx.raw || 0;
+                                    const k = sortedOutcomes[ctx.dataIndex];
+                                    const subTot = outcomeMap[k].total || 1;
+                                    const pctInOut = ((cnt / subTot) * 100).toFixed(1);
+                                    return ` ${ctx.dataset.label}: ${cnt.toLocaleString()} คน (${pctInOut}% ของกลุ่มนี้)`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { stacked: true, grid: { display: false }, ticks: { color: '#3b1824', font: { size: 10.5, weight: '600' }, maxRotation: 28, minRotation: 0 } },
+                        y: { stacked: true, beginAtZero: true, grid: { color: 'rgba(180, 105, 130, 0.22)' }, ticks: { precision: 0, color: '#6d3c4d', callback: v => v.toLocaleString() + ' คน' } }
+                    }
+                });
+            } else {
+                createOrUpdateChart('migOutcomeChart', 'bar', {
+                    labels,
+                    datasets: [{
+                        label: 'จำนวนผู้ป่วย (คน)',
+                        data: sortedOutcomes.map(k => outcomeMap[k].total),
+                        backgroundColor: sortedOutcomes.map((k, i) => outcomeColor(k, i)),
+                        borderRadius: 6,
+                        maxBarThickness: 48
+                    }]
+                }, {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => {
+                                    const cnt = ctx.raw || 0;
+                                    const pct = ((cnt / total) * 100).toFixed(1);
+                                    return ` จำนวน: ${cnt.toLocaleString()} คน (สัดส่วน ${pct}%)`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#3b1824', font: { size: 10.5, weight: '600' }, maxRotation: 28, minRotation: 0 } },
+                        y: { beginAtZero: true, grid: { color: 'rgba(180, 105, 130, 0.22)' }, ticks: { precision: 0, color: '#6d3c4d', callback: v => v.toLocaleString() + ' คน' } }
+                    }
+                });
+            }
+        }
+    }
+
+    // 2. วาดตารางสรุป Outcome (แสดงคอลัมน์แยกตาม Ward)
+    const thead = document.getElementById('migOutcomeThead');
+    const tbody = document.getElementById('migOutcomeTbody');
+    const tfoot = document.getElementById('migOutcomeTfoot');
+    if (!tbody) return;
+
+    const showWardCols = (migOutcomeWardMode === 'ward') && (selectedWard === 'all') && sortedWards.length > 0;
+
+    if (thead) {
+        if (showWardCols) {
+            thead.innerHTML = `<tr>
+                <th style="width:38px;text-align:center;">#</th>
+                <th>Outcome</th>
+                ${sortedWards.map((w, idx) => `<th style="text-align:right;color:${wardColor(w, idx)};">${escapeHtml(w === 'ไม่ระบุ' ? 'ไม่ระบุ' : w)}</th>`).join('')}
+                <th style="text-align:right;">รวม</th>
+                <th style="text-align:right;">(%)</th>
+            </tr>`;
+        } else {
+            thead.innerHTML = `<tr>
+                <th style="width:45px;text-align:center;">#</th>
+                <th>Outcome</th>
+                <th style="text-align:right;">คน</th>
+                <th style="text-align:right;">(%)</th>
+            </tr>`;
+        }
+    }
+
+    if (total === 0) {
+        const colSpan = showWardCols ? (4 + sortedWards.length) : 4;
+        tbody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center; padding: 20px; color: var(--text-muted);">ไม่พบข้อมูล</td></tr>`;
+        if (tfoot) tfoot.innerHTML = '';
+        return;
+    }
+
+    tbody.innerHTML = sortedOutcomes.map((k, idx) => {
+        const item = outcomeMap[k];
+        const pct = ((item.total / total) * 100).toFixed(1);
+        const dotColor = outcomeColor(k, idx);
+        if (showWardCols) {
+            return `<tr>
+                <td style="text-align:center;color:var(--text-muted);font-weight:500;">${idx + 1}</td>
+                <td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${dotColor};margin-right:6px;"></span><strong>${escapeHtml(k)}</strong></td>
+                ${sortedWards.map((w, wi) => `<td style="text-align:right;font-weight:600;color:${wardColor(w, wi)};">${(item.byWard[w] || 0).toLocaleString()}</td>`).join('')}
+                <td style="text-align:right;font-weight:700;">${item.total.toLocaleString()}</td>
+                <td style="text-align:right;font-weight:600;color:${dotColor};">${pct}%</td>
+            </tr>`;
+        }
+        return `<tr>
+            <td style="text-align:center; color: var(--text-muted); font-weight:500;">${idx + 1}</td>
+            <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${dotColor};margin-right:7px;"></span><strong>${escapeHtml(k)}</strong></td>
+            <td style="text-align:right; font-weight:600;">${item.total.toLocaleString()}</td>
+            <td style="text-align:right; font-weight:600; color:${dotColor};">${pct}%</td>
+        </tr>`;
+    }).join('');
+
+    if (tfoot) {
+        if (showWardCols) {
+            tfoot.innerHTML = `<tr>
+                <td style="text-align:center;"><strong>รวม</strong></td>
+                <td><strong>รวมทั้งหมด</strong></td>
+                ${sortedWards.map((w, wi) => `<td style="text-align:right;font-weight:700;color:${wardColor(w, wi)};">${(wardTotals[w] || 0).toLocaleString()}</td>`).join('')}
+                <td style="text-align:right;font-weight:700;">${total.toLocaleString()}</td>
+                <td style="text-align:right;font-weight:700;color:#b8295c;">100.0%</td>
+            </tr>`;
+        } else {
+            tfoot.innerHTML = `<tr>
+                <td style="text-align:center;"><strong>รวม</strong></td>
+                <td><strong>รวมทั้งหมด</strong></td>
+                <td style="text-align:right; font-weight:700;">${total.toLocaleString()} คน</td>
+                <td style="text-align:right; font-weight:700; color:#b8295c;">100.0%</td>
+            </tr>`;
+        }
+    }
+}
+
 function updateMigrantDashboard() {
-    renderMigrantField('outcome', 'migOutcomeChart', 'migOutcomeTbody', 'migOutcomeTfoot', 'bar');
+    populateMigOutcomeWardSelect();
+    updateMigOutcomeChartAndTable();
     renderMigrantField('tb_site', 'migSiteChart', 'migSiteTbody', 'migSiteTfoot', 'doughnut');
     renderMigrantField('ward', 'migWardChart', 'migWardTbody', 'migWardTfoot', 'doughnut');
     renderMigrantField('nation', 'migNationChart', 'migNationTbody', 'migNationTfoot', 'doughnut');
@@ -3261,14 +3454,14 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
         return counts[b] - counts[a];
     });
 
-    const vibrantPalette = ['#e07a8d', '#14b8a6', '#f59e0b', '#60a5fa', '#a855f7', '#10b981', '#f43f5e', '#c49184'];
+    const vibrantPalette = ['#d9487b', '#0d9488', '#d97706', '#2563eb', '#7c3aed', '#059669', '#e11d48', '#b45309'];
     const getColorForKey = (key, idx) => {
-        if (key === 'ไม่ระบุ') return '#6e5256';
-        if (key.startsWith('ONTX')) return '#14b8a6';
-        if (key.startsWith('Complete') || key.startsWith('Cured')) return '#10b981';
-        if (key.startsWith('LTF')) return '#f59e0b';
-        if (key.startsWith('Died') || key.startsWith('Fail')) return '#ef4444';
-        if (key.startsWith('TOUT')) return '#a855f7';
+        if (key === 'ไม่ระบุ') return '#a98594';
+        if (key.startsWith('ONTX')) return '#0d9488';
+        if (key.startsWith('Complete') || key.startsWith('Cured')) return '#059669';
+        if (key.startsWith('LTF')) return '#d97706';
+        if (key.startsWith('Died') || key.startsWith('Fail')) return '#dc2626';
+        if (key.startsWith('TOUT')) return '#7c3aed';
         return vibrantPalette[idx % vibrantPalette.length];
     };
 
@@ -3278,11 +3471,11 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
         if (total === 0) {
             createOrUpdateChart(canvasId, chartType === 'bar' ? 'bar' : 'doughnut', {
                 labels: ['ไม่พบข้อมูล'],
-                datasets: [{ data: chartType === 'bar' ? [0] : [1], backgroundColor: ['#56383d'], borderWidth: 0 }]
+                datasets: [{ data: chartType === 'bar' ? [0] : [1], backgroundColor: ['#dfbac8'], borderWidth: 0 }]
             }, {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { display: chartType !== 'bar', position: 'bottom', labels: { color: '#cfaeb2' } } }
+                plugins: { legend: { display: chartType !== 'bar', position: 'bottom', labels: { color: '#3b1824' } } }
             });
         } else {
             const isBar = chartType === 'bar';
@@ -3302,8 +3495,8 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
                         position: 'bottom',
                         labels: {
                             padding: 12,
-                            font: { size: 11.5, weight: '500' },
-                            color: '#f9e4e2'
+                            font: { size: 11.5, weight: '600' },
+                            color: '#3b1824'
                         }
                     },
                     tooltip: {
@@ -3322,12 +3515,12 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
                 options.scales = {
                     x: {
                         grid: { display: false },
-                        ticks: { color: '#f9e4e2', font: { size: 11, weight: '500' }, maxRotation: 28, minRotation: 0 }
+                        ticks: { color: '#3b1824', font: { size: 11, weight: '600' }, maxRotation: 28, minRotation: 0 }
                     },
                     y: {
                         beginAtZero: true,
-                        grid: { color: 'rgba(120, 78, 85, 0.42)' },
-                        ticks: { precision: 0, color: '#cfaeb2', callback: v => v.toLocaleString() + ' คน' }
+                        grid: { color: 'rgba(180, 105, 130, 0.22)' },
+                        ticks: { precision: 0, color: '#6d3c4d', callback: v => v.toLocaleString() + ' คน' }
                     }
                 };
             } else {
@@ -3368,7 +3561,7 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
             <td style="text-align:center; color: var(--text-muted); font-weight:500;">${idx + 1}</td>
             <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${dotColor};margin-right:7px;"></span><strong>${k}</strong></td>
             <td style="text-align:right; font-weight:600;">${cnt.toLocaleString()}</td>
-            <td style="text-align:right; font-weight:600; color:${dotColor === '#6e5256' ? '#cfaeb2' : dotColor};">${pct}%</td>
+            <td style="text-align:right; font-weight:600; color:${dotColor === '#a98594' ? '#6d3c4d' : dotColor};">${pct}%</td>
         </tr>`;
     }).join('');
 
@@ -3377,7 +3570,7 @@ function renderMigrantField(fieldKey, canvasId, tbodyId, tfootId, chartType = 'd
             <td style="text-align:center;"><strong>รวม</strong></td>
             <td><strong>รวมทั้งหมด</strong></td>
             <td style="text-align:right; font-weight:700;">${total.toLocaleString()} คน</td>
-            <td style="text-align:right; font-weight:700; color:#f4a3b1;">100.0%</td>
+            <td style="text-align:right; font-weight:700; color:#b8295c;">100.0%</td>
         </tr>`;
     }
 }
@@ -3391,23 +3584,8 @@ let editingMigrantIndex = null;
 let pendingMigrantAction = { type: 'add' };
 
 function ensureMigrantEntryModalsFallback() {
-    // 1. แทนที่ปุ่มเดิมในส่วนหัวและแถบซ้ายด้วยปุ่ม "บันทึกข้อมูล TB_migrant" (กรณี index.html เดิมติดแคช)
     const headerGroup = document.querySelector('.header-buttons-group');
-    if (headerGroup && !document.getElementById('btnOpenMigrantEntryHeader')) {
-        headerGroup.innerHTML = `
-            <button id="btnOpenMigrantEntryHeader" type="button" class="btn-import-header" title="กรอกรหัสผ่านเพื่อบันทึกข้อมูลผู้ป่วยต่างด้าว (TB_Migrant)">
-                <span class="icon">📝</span> บันทึกข้อมูล TB_Migrant
-            </button>
-        `;
-    }
     const importGroup = document.querySelector('.sidebar .import-group');
-    if (importGroup && (document.getElementById('btnOpenSheetSettingsSidebar') || document.getElementById('btnClearAllSidebar'))) {
-        importGroup.innerHTML = `
-            <button id="btnOpenMigrantEntrySidebar" type="button" class="btn-import-sidebar">
-                <span class="icon">📝</span> บันทึกข้อมูล TB_Migrant
-            </button>
-        `;
-    }
     const oldTabMenuBtn = document.getElementById('btnOpenMigrantEntryMenu');
     if (oldTabMenuBtn) oldTabMenuBtn.remove();
     const oldDivider = document.querySelector('.tabs-bar-divider');

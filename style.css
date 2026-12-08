@@ -120,6 +120,27 @@ body {
     gap: 12px;
 }
 
+.sidebar-action-row {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 8px;
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(52, 211, 153, 0.22);
+}
+
+.sidebar-action-row .btn-process {
+    margin-top: 0;
+    padding: 9px 10px;
+    font-size: 13px;
+}
+
+.sidebar-action-row .btn-reset-sidebar {
+    margin-top: 0;
+    padding: 9px 10px;
+    font-size: 13px;
+}
+
 .sidebar-action-stack {
     display: flex;
     flex-direction: column;
@@ -701,7 +722,8 @@ tbody tr:hover {
     color: #ffffff;
 }
 
-.import-group {
+.import-group,
+.main-data-actions-card {
     background: rgba(16, 185, 129, 0.08);
     border: 1px solid rgba(52, 211, 153, 0.28);
     border-radius: 12px;
@@ -710,7 +732,8 @@ tbody tr:hover {
     gap: 9px;
 }
 
-.sidebar-migrant-title {
+.sidebar-migrant-title,
+.sidebar-main-actions-title {
     font-size: 12.5px;
     font-weight: 700;
     color: #6ee7b7;
@@ -1604,272 +1627,334 @@ span.flatpickr-weekday {
 }
 
 /* ========================================================
-   DARK PINK-BEIGE THEME (สีชมพูเบสเข้ม สำหรับแท็บผู้ป่วยต่างด้าว TB_Migrant)
+   LIGHT PINK THEME (สีชมพูอ่อน ตัวหนังสือชัดเจน สำหรับแท็บผู้ป่วยต่างด้าว TB_Migrant)
    ======================================================== */
 body.theme-migrant {
-    --bg-color: #4d3236;
-    --surface-color: #5b3c41;
-    --border-color: #7a5259;
-    --text-main: #fff5f4;
-    --text-muted: #e2c6ca;
-    --primary: #e88497;
-    --primary-hover: #d46a7e;
-    --shadow-sm: 0 4px 12px -1px rgba(24, 10, 12, 0.28), 0 2px 4px -1px rgba(24, 10, 12, 0.16);
-    --shadow-md: 0 10px 22px -3px rgba(24, 10, 12, 0.36), 0 4px 6px -2px rgba(24, 10, 12, 0.20);
+    --bg-color: #fce8ef;
+    --surface-color: #fff7fa;
+    --border-color: #e9bed0;
+    --text-main: #3b1824;
+    --text-muted: #6d3c4d;
+    --primary: #d9487b;
+    --primary-hover: #be3566;
+    --shadow-sm: 0 4px 12px -1px rgba(155, 72, 102, 0.10), 0 2px 4px -1px rgba(155, 72, 102, 0.06);
+    --shadow-md: 0 10px 22px -3px rgba(155, 72, 102, 0.15), 0 4px 6px -2px rgba(155, 72, 102, 0.08);
     background-color: var(--bg-color);
-    background-image: radial-gradient(circle at top right, rgba(240, 152, 168, 0.22), transparent 55%),
-                      radial-gradient(circle at bottom left, rgba(218, 168, 154, 0.18), transparent 52%);
+    background-image: radial-gradient(circle at top right, rgba(244, 154, 187, 0.35), transparent 55%),
+                      radial-gradient(circle at bottom left, rgba(248, 184, 208, 0.32), transparent 52%);
     color: var(--text-main);
 }
 
 body.theme-migrant .sidebar {
-    background: linear-gradient(180deg, #3c262a 0%, #482e32 100%);
-    border-right-color: #754e55;
-    box-shadow: 4px 0 20px rgba(24, 10, 12, 0.28);
+    background: linear-gradient(180deg, #f8d7e3 0%, #fce5ee 100%);
+    border-right-color: #e4b2c5;
+    box-shadow: 4px 0 20px rgba(155, 72, 102, 0.10);
 }
 
 body.theme-migrant .sidebar::-webkit-scrollbar-track {
-    background: rgba(60, 38, 42, 0.5);
+    background: #f5cddc;
 }
 
 body.theme-migrant .sidebar::-webkit-scrollbar-thumb {
-    background: #7a5259;
+    background: #d896af;
 }
 
 body.theme-migrant .logo {
-    background: rgba(91, 60, 65, 0.78);
-    border-color: rgba(232, 132, 151, 0.32);
+    background: rgba(255, 247, 250, 0.88);
+    border-color: #e6b3c7;
 }
 
 body.theme-migrant .logo h2 {
-    background: linear-gradient(135deg, #f4a3b1, #e5b8a8);
+    background: linear-gradient(135deg, #b8295c, #d9487b);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
 }
 
 body.theme-migrant .logo-subtitle {
-    color: #cfaeb2;
+    color: #5f3141;
+    font-weight: 600;
 }
 
 body.theme-migrant .sidebar-migrant-notice {
-    background: rgba(224, 122, 141, 0.12);
-    border: 1px dashed rgba(224, 122, 141, 0.42);
-    color: #f4d6d9;
+    background: rgba(255, 247, 250, 0.85);
+    border: 1px dashed #d96b92;
+    color: #4a2030;
 }
 
 body.theme-migrant .sidebar-migrant-notice strong {
-    color: #f4a3b1 !important;
+    color: #b8295c !important;
 }
 
 body.theme-migrant .import-group {
-    background: rgba(224, 122, 141, 0.09);
-    border-color: rgba(224, 122, 141, 0.30);
+    background: rgba(255, 247, 250, 0.85);
+    border-color: #e4b0c4;
 }
 
 body.theme-migrant .sidebar-migrant-title {
-    color: #f4a3b1;
+    color: #9e1f4c;
 }
 
 body.theme-migrant .btn-import-sidebar {
-    background-color: rgba(224, 122, 141, 0.16);
-    color: #f7b8c4;
-    border-color: #e07a8d;
+    background-color: #d9487b;
+    color: #ffffff;
+    border: 1px solid #be3566;
 }
 
 body.theme-migrant .btn-import-sidebar:hover {
-    background-color: #e07a8d;
-    color: #261114;
-}
-
-body.theme-migrant .btn-sidebar-outline {
-    background: rgba(60, 38, 42, 0.72);
-    color: #fff5f4;
-    border-color: rgba(232, 132, 151, 0.38);
-}
-
-body.theme-migrant .btn-sidebar-outline:hover {
-    background: rgba(232, 132, 151, 0.24);
-    border-color: #f4a3b1;
+    background-color: #be3566;
     color: #ffffff;
 }
 
+body.theme-migrant .btn-sidebar-outline {
+    background: #ffffff;
+    color: #3b1824;
+    border-color: #df9fb8;
+}
+
+body.theme-migrant .btn-sidebar-outline:hover {
+    background: #fadbe7;
+    border-color: #d9487b;
+    color: #290e17;
+}
+
 body.theme-migrant .dashboard-header {
-    background: linear-gradient(135deg, rgba(98, 65, 71, 0.94), rgba(74, 48, 52, 0.96));
-    border-color: #7a5259;
-    box-shadow: 0 4px 20px rgba(24, 10, 12, 0.26);
+    background: linear-gradient(135deg, #fff8fb, #fadce7);
+    border-color: #e7b8ca;
+    box-shadow: 0 4px 20px rgba(155, 72, 102, 0.10);
 }
 
 body.theme-migrant .hospital-badge {
-    background: rgba(232, 132, 151, 0.18);
-    border-color: rgba(232, 132, 151, 0.42);
-    color: #ffd0d9;
+    background: rgba(217, 72, 123, 0.13);
+    border-color: rgba(217, 72, 123, 0.38);
+    color: #a61e4d;
 }
 
 body.theme-migrant .header-title-box h1 {
-    color: #fff5f4;
+    color: #3b1824;
+}
+
+body.theme-migrant .header-title-box .subtitle {
+    color: #6d3c4d;
 }
 
 body.theme-migrant .header-total-card {
-    background: linear-gradient(135deg, rgba(232, 132, 151, 0.24), rgba(91, 60, 65, 0.94));
-    border-color: rgba(232, 132, 151, 0.48);
-    box-shadow: 0 4px 14px rgba(24, 10, 12, 0.24);
+    background: linear-gradient(135deg, #fbd7e4, #fff8fb);
+    border-color: #e49fb9;
+    box-shadow: 0 4px 14px rgba(155, 72, 102, 0.10);
 }
 
 body.theme-migrant .total-card-icon {
-    background: rgba(224, 122, 141, 0.22);
-    border-color: rgba(224, 122, 141, 0.48);
+    background: rgba(217, 72, 123, 0.16);
+    border-color: rgba(217, 72, 123, 0.40);
 }
 
 body.theme-migrant .total-card-label,
 body.theme-migrant .total-card-number .unit {
-    color: #cfaeb2;
+    color: #6d3c4d;
 }
 
 body.theme-migrant .total-card-number .number {
-    color: #ffffff;
+    color: #3b1824;
 }
 
 body.theme-migrant .btn-import-header,
 body.theme-migrant .btn-migrant-add {
-    background: linear-gradient(135deg, #e07a8d, #c95b70);
+    background: linear-gradient(135deg, #d9487b, #be3566);
     color: #ffffff;
-    border-color: rgba(244, 163, 177, 0.42);
-    box-shadow: 0 4px 12px rgba(201, 91, 112, 0.30);
+    border-color: #b8295c;
+    box-shadow: 0 4px 12px rgba(217, 72, 123, 0.25);
 }
 
 body.theme-migrant .btn-import-header:hover,
 body.theme-migrant .btn-migrant-add:hover {
-    background: linear-gradient(135deg, #ea8fa0, #d46a7e);
+    background: linear-gradient(135deg, #be3566, #a61e4d);
 }
 
 body.theme-migrant .dataset-tabs-bar {
-    background: rgba(63, 40, 44, 0.78);
-    border-color: #7a5259;
-    box-shadow: 0 4px 14px rgba(24, 10, 12, 0.24);
+    background: rgba(255, 245, 249, 0.92);
+    border-color: #e7b8ca;
+    box-shadow: 0 4px 14px rgba(155, 72, 102, 0.10);
 }
 
 body.theme-migrant .dataset-tab-btn {
-    color: #cfaeb2;
+    color: #5f3141;
 }
 
-body.theme-migrant .dataset-tab-btn:hover {
-    background: rgba(224, 122, 141, 0.14);
-    color: #fdf2f0;
+body.theme-migrant #tabBtnMainData {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(5, 150, 105, 0.40);
+    color: #065f46;
 }
 
-body.theme-migrant .dataset-tab-btn.active {
-    background: linear-gradient(135deg, #e07a8d, #c95b70);
-    border-color: rgba(244, 163, 177, 0.48);
+body.theme-migrant #tabBtnMainData:hover {
+    background: rgba(16, 185, 129, 0.24);
+    color: #022c22;
+}
+
+body.theme-migrant #tabBtnMainData .tab-count-badge {
+    background: rgba(5, 150, 105, 0.16);
+    color: #065f46;
+    border-color: rgba(5, 150, 105, 0.35);
+}
+
+body.theme-migrant #tabBtnMigrantData.active {
+    background: linear-gradient(135deg, #d9487b, #be3566);
+    border-color: #b8295c;
     color: #ffffff;
-    box-shadow: 0 4px 14px rgba(201, 91, 112, 0.36);
-}
-
-body.theme-migrant .tab-count-badge {
-    background: rgba(224, 122, 141, 0.18);
-    color: #f4a3b1;
-    border-color: rgba(224, 122, 141, 0.35);
-}
-
-body.theme-migrant .dataset-tab-btn.active .tab-count-badge {
-    background: rgba(38, 17, 20, 0.55);
-    color: #fde8eb;
-    border-color: rgba(253, 232, 235, 0.35);
+    box-shadow: 0 4px 14px rgba(217, 72, 123, 0.32);
 }
 
 body.theme-migrant .card,
 body.theme-migrant .chart-card {
-    background-color: #5b3c41;
-    border-color: #7a5259;
+    background-color: #fff7fa;
+    border-color: #e9bed0;
 }
 
 body.theme-migrant .chart-card:hover {
-    box-shadow: 0 8px 24px -4px rgba(24, 10, 12, 0.35);
+    box-shadow: 0 8px 24px -4px rgba(155, 72, 102, 0.16);
+}
+
+body.theme-migrant .card-header-toggle h3 {
+    color: #3b1824;
 }
 
 body.theme-migrant .dashboard-group-header {
-    border-bottom-color: rgba(226, 198, 202, 0.22);
+    border-bottom-color: rgba(180, 105, 130, 0.25);
+}
+
+body.theme-migrant .dashboard-group-title {
+    color: #3b1824;
 }
 
 body.theme-migrant .dashboard-group-title .group-icon {
-    background: rgba(232, 132, 151, 0.22);
-    color: #ffd0d9;
+    background: rgba(217, 72, 123, 0.14);
+    color: #b8295c;
+}
+
+body.theme-migrant .dashboard-group-subtitle {
+    color: #6d3c4d;
 }
 
 body.theme-migrant .filter-result-badge {
-    background: rgba(232, 132, 151, 0.16);
-    border-color: rgba(232, 132, 151, 0.42);
-    color: #ffe4e8;
+    background: rgba(217, 72, 123, 0.12);
+    border-color: rgba(217, 72, 123, 0.38);
+    color: #7d193d;
+}
+
+body.theme-migrant .filter-result-badge button {
+    background: #d9487b !important;
+    border-color: #be3566 !important;
+    color: #ffffff !important;
 }
 
 body.theme-migrant .btn-secondary {
-    background-color: rgba(63, 40, 44, 0.7);
-    color: #f4dfe1;
-    border-color: #7a5259;
+    background-color: #ffffff;
+    color: #4a2030;
+    border-color: #df9fb8;
 }
 
 body.theme-migrant .btn-secondary:hover {
-    background-color: #6d474d;
-    color: #ffffff;
+    background-color: #fadbe7;
+    color: #290e17;
 }
 
 body.theme-migrant .chart-view-toggle {
-    background: rgba(63, 40, 44, 0.8);
-    border-color: #7a5259;
+    background: #f8dce6;
+    border-color: #e5b2c5;
 }
 
 body.theme-migrant .view-toggle-btn {
-    color: #e2c6ca;
+    color: #6d3c4d;
 }
 
 body.theme-migrant .view-toggle-btn:hover {
-    color: #fff5f4;
+    color: #3b1824;
 }
 
 body.theme-migrant .view-toggle-btn.active {
-    background: #e88497;
-    color: #2c1216;
+    background: #d9487b;
+    color: #ffffff;
     font-weight: 700;
-    box-shadow: 0 1px 4px rgba(232, 132, 151, 0.35);
+    box-shadow: 0 1px 4px rgba(217, 72, 123, 0.30);
+}
+
+body.theme-migrant .migrant-date-filter-bar {
+    background: #fff7fa;
+    border-color: #e7b8ca;
+}
+
+body.theme-migrant .migrant-date-title {
+    color: #9e1f4c;
+}
+
+body.theme-migrant .migrant-date-input-group label {
+    color: #4a2030;
+    font-weight: 600;
+}
+
+body.theme-migrant .migrant-date-input {
+    background-color: #ffffff !important;
+    border-color: #df9fb8 !important;
+    color: #3b1824 !important;
+}
+
+body.theme-migrant .mig-preset-chip {
+    background: #ffffff;
+    border-color: #df9fb8;
+    color: #5f3141;
+}
+
+body.theme-migrant .mig-preset-chip:hover {
+    background: #fadbe7;
+    color: #3b1824;
+    border-color: #d9487b;
+}
+
+body.theme-migrant .mig-preset-chip.active {
+    background: #d9487b;
+    color: #ffffff;
+    border-color: #be3566;
 }
 
 body.theme-migrant .opd-summary-table-container {
-    background-color: rgba(63, 40, 44, 0.58);
-    border-color: #7a5259;
+    background-color: #fffafd;
+    border-color: #e7b8ca;
 }
 
 body.theme-migrant .opd-summary-table th,
 body.theme-migrant .scrollable-table-container th {
-    background-color: #442c30;
-    color: #e2c6ca;
-    border-bottom-color: #7a5259;
+    background-color: #f8d8e4;
+    color: #3b1824;
+    font-weight: 700;
+    border-bottom-color: #e3abc0;
 }
 
 body.theme-migrant .opd-summary-table td {
-    color: #fff5f4;
-    border-bottom-color: rgba(122, 82, 89, 0.55);
+    color: #3b1824;
+    border-bottom-color: rgba(227, 171, 192, 0.55);
 }
 
 body.theme-migrant .opd-summary-table tfoot td,
 body.theme-migrant .scrollable-table-container tfoot td {
-    background-color: #442c30;
-    color: #fff5f4;
-    border-top-color: #7a5259;
+    background-color: #f8d8e4;
+    color: #3b1824;
+    border-top-color: #e3abc0;
 }
 
 body.theme-migrant tbody tr:hover {
-    background-color: rgba(232, 132, 151, 0.10);
+    background-color: rgba(217, 72, 123, 0.06);
 }
 
 body.theme-migrant .scrollable-table-container::-webkit-scrollbar-track {
-    background: rgba(63, 40, 44, 0.65);
+    background: #fcebf1;
 }
 
 body.theme-migrant .scrollable-table-container::-webkit-scrollbar-thumb {
-    background: #7a5259;
+    background: #df9fb8;
 }
 
 body.theme-migrant .scrollable-table-container::-webkit-scrollbar-thumb:hover {
-    background: #e07a8d;
+    background: #d9487b;
 }
 
 /* ========================================================
@@ -2045,34 +2130,40 @@ body.theme-migrant .migrant-pw-error {
 }
 
 body.theme-migrant .modal-overlay {
-    background-color: rgba(20, 10, 12, 0.78);
+    background-color: rgba(59, 24, 36, 0.45);
 }
 
 body.theme-migrant .modal-card {
-    background-color: #5b3c41;
-    border-color: #7a5259;
-    box-shadow: 0 20px 32px -6px rgba(15, 6, 8, 0.50);
+    background-color: #fff8fb;
+    border-color: #e5b2c5;
+    box-shadow: 0 20px 32px -6px rgba(125, 42, 72, 0.22);
 }
 
 body.theme-migrant .modal-footer {
-    background-color: rgba(63, 40, 44, 0.65);
-    border-top-color: #7a5259;
+    background-color: #fcebf1;
+    border-top-color: #e9bed0;
 }
 
 body.theme-migrant .migrant-field .filter-input,
 body.theme-migrant #inputMigrantPassword,
 body.theme-migrant #inputWebAppUrl,
 body.theme-migrant #migrantAllSearchInput {
-    background-color: #3f282c;
-    border-color: #7a5259;
-    color: #fff5f4;
+    background-color: #ffffff;
+    border-color: #df9fb8;
+    color: #3b1824;
 }
 
 body.theme-migrant .migrant-field .filter-input:focus,
 body.theme-migrant #inputMigrantPassword:focus,
 body.theme-migrant #inputWebAppUrl:focus,
 body.theme-migrant #migrantAllSearchInput:focus {
-    border-color: #e07a8d;
+    border-color: #d9487b;
+}
+
+body.theme-migrant .migrant-pw-error {
+    background: rgba(220, 38, 38, 0.10);
+    border-color: rgba(220, 38, 38, 0.42);
+    color: #b91c1c;
 }
 
 @media (max-width: 600px) {
@@ -2210,13 +2301,45 @@ body.theme-migrant #migrantAllSearchInput:focus {
 }
 
 body.theme-migrant .btn-edit-row {
-    border-color: rgba(224, 122, 141, 0.45);
-    background: rgba(224, 122, 141, 0.16);
-    color: #f4a3b1;
+    border-color: #d9487b;
+    background: rgba(217, 72, 123, 0.12);
+    color: #9e1f4c;
 }
 
 body.theme-migrant .btn-edit-row:hover {
-    background: #e07a8d;
-    color: #261114;
+    background: #d9487b;
+    color: #ffffff;
+}
+
+body.theme-migrant .mig-outcome-toolbar {
+    background: #fcebf1;
+    border-color: #e7b8ca;
+}
+
+body.theme-migrant .mig-outcome-toolbar .rx-filter-label {
+    color: #5f3141;
+}
+
+body.theme-migrant .mig-outcome-toolbar .rx-chip {
+    background: #ffffff;
+    border-color: #df9fb8;
+    color: #5f3141;
+}
+
+body.theme-migrant .mig-outcome-toolbar .rx-chip:hover {
+    color: #3b1824;
+    border-color: #d9487b;
+}
+
+body.theme-migrant .mig-outcome-toolbar .rx-chip.active {
+    background: #d9487b;
+    border-color: #be3566;
+    color: #ffffff;
+}
+
+body.theme-migrant .mig-outcome-toolbar .rx-dept-select {
+    background: #ffffff;
+    color: #3b1824;
+    border-color: #df9fb8;
 }
 
