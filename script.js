@@ -4186,32 +4186,95 @@ async function handleSaveMigrantRecord(e) {
                 : '⏳ กำลังบันทึกข้อมูลลงชีต <strong>TB_Migrant</strong> ใน Google Sheet...';
         }
         try {
-            const res = await fetch(GOOGLE_SCRIPT_WEBAPP_URL, {
-                method: 'POST',
-                redirect: 'follow',
-                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify(apiPayload)
-            });
+            let verifiedSaved = false;
+            let confirmedRowNum = '';
 
-            let result = null;
-            const rawText = await res.text();
             try {
-                result = JSON.parse(rawText);
-            } catch (parseErr) {
-                throw new Error('Google Apps Script ไม่ได้ตอบกลับเป็น JSON (กรุณาตรวจสอบสิทธิ์ Who has access: Anyone และ URL ลงท้ายด้วย /exec)');
-            }
+                const res = await fetch(GOOGLE_SCRIPT_WEBAPP_URL, {
+                    method: 'POST',
+                    redirect: 'follow',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(apiPayload)
+                });
 
-            if (result && result.status === 'error') {
-                throw new Error(result.message || 'Google Apps Script แจ้งข้อผิดพลาด');
-            }
+                const rawText = await res.text();
+                let result = null;
+                try {
+                    result = JSON.parse(rawText);
+                } catch (parseErr) {
+                    throw new Error('Google Apps Script ไม่ได้ตอบกลับเป็น JSON (กรุณาตรวจสอบสิทธิ์ Who has access: Anyone และ URL ลงท้ายด้วย /exec)');
+                }
 
-            // ตรวจจับกรณี Web App URL ยังเป็นโค้ดเวอร์ชันเก่า (ไม่รู้จัก action: add_migrant / update_migrant)
-            if (result && result.message === 'No rows to add' && result.added === 0) {
-                throw new Error('โค้ด Google Apps Script บน Sheet ยังเป็นเวอร์ชันเก่า! กรุณานำไฟล์ google_apps_script.js ตัวใหม่ไปวางทับ แล้วกด Deploy > Manage deployments > แก้ไข (ไอคอนดินสอ) > เลือก "New version" > Deploy');
-            }
+                if (result && result.status === 'error') {
+                    throw new Error(result.message || 'Google Apps Script แจ้งข้อผิดพลาด');
+                }
 
-            if (isEditMode && (!result || !result.updatedRow)) {
-                throw new Error('Google Sheet ไม่ได้ยืนยันการแก้ไขแถวข้อมูล (กรุณา Deploy โค้ด google_apps_script.js เวอร์ชันใหม่)');
+                if (result && result.message === 'No rows to add' && result.added === 0) {
+                    throw new Error('โค้ด Google Apps Script บน Sheet ยังเป็นเวอร์ชันเก่า! กรุณานำไฟล์ google_apps_script.js ตัวใหม่ไปวางทับ แล้วกด Deploy > Manage deployments > แก้ไข (ไอคอนดินสอ) > เลือก "New version" > Deploy');
+                }
+
+                if (isEditMode && (!result || !result.updatedRow)) {
+                    throw new Error('Google Sheet ไม่ได้ยืนยันการแก้ไขแถวข้อมูล (กรุณา Deploy โค้ด google_apps_script.js เวอร์ชันใหม่)');
+                }
+
+                verifiedSaved = true;
+                confirmedRowNum = result && result.updatedRow ? ` (แถวที่ ${result.updatedRow})` : '';
+            } catch (corsOrNetErr) {
+                // กรณีเบราว์เซอร์บล็อก CORS ของ 302 redirect จาก script.google.com (เช่น Failed to fetch)
+                const msg = String(corsOrNetErr && corsOrNetErr.message || '');
+                if (!/Failed to fetch|NetworkError|Load failed/i.test(msg)) {
+                    throw corsOrNetErr;
+                }
+
+                // ส่งแบบ no-cors แล้วอ่านข้อมูลจาก Google Sheet จริงกลับมาตรวจสอบว่าบันทึกสำเร็จหรือไม่
+                await fetch(GOOGLE_SCRIPT_WEBAPP_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(apiPayload)
+                });
+
+                await new Promise(resolve => setTimeout(resolve, 1600));
+
+                // ตรวจสอบข้อมูลล่าสุดในชีต Tb_Migrant โดยตรง
+                const verifyRes = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${SHEET_MIGRANT_GID}&tqx=out:json&_t=${Date.now()}`);
+                const verifyText = await verifyRes.text();
+                const verifyMatch = verifyText.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
+                if (verifyMatch && verifyMatch[1]) {
+                    const verifyJson = JSON.parse(verifyMatch[1]);
+                    const vCols = (verifyJson.table && verifyJson.table.cols) ? verifyJson.table.cols.map(c => c ? String(c.label || c.id || '').trim().toLowerCase() : '') : [];
+                    const vRows = (verifyJson.table && verifyJson.table.rows) ? verifyJson.table.rows : [];
+                    const colIdx = (names) => {
+                        for (const nm of names) {
+                            const i = vCols.indexOf(nm.toLowerCase());
+                            if (i !== -1) return i;
+                        }
+                        return -1;
+                    };
+                    const cHn = colIdx(['hn', 'dt07_hn']);
+                    const cTno = colIdx(['tno.', 'tno', 'tb_no']);
+                    const cOut = colIdx(['outcome', 'rx_result']);
+                    const cWard = colIdx(['ward', 'opd']);
+                    const cNation = colIdx(['nation']);
+                    const cSex = colIdx(['sex']);
+                    const cHiv = colIdx(['hiv']);
+                    const cellStr = (rw, idx) => (idx >= 0 && rw.c && rw.c[idx] && rw.c[idx].v !== null && rw.c[idx].v !== undefined) ? String(rw.c[idx].f !== undefined && rw.c[idx].f !== null ? rw.c[idx].f : rw.c[idx].v).trim() : '';
+
+                    verifiedSaved = vRows.some(rw => {
+                        const matchHn = !hn || cellStr(rw, cHn) === hn;
+                        const matchTno = !tno || cellStr(rw, cTno) === tno;
+                        const matchOut = cellStr(rw, cOut) === outcome;
+                        const matchWard = cellStr(rw, cWard) === ward;
+                        const matchNat = cellStr(rw, cNation) === nation;
+                        const matchSex = cellStr(rw, cSex) === sex;
+                        const matchHiv = cellStr(rw, cHiv) === hiv;
+                        return matchHn && matchTno && matchOut && matchWard && matchNat && matchSex && matchHiv;
+                    });
+                }
+
+                if (!verifiedSaved) {
+                    throw new Error('ไม่สามารถเชื่อมต่อเพื่อเขียนข้อมูลลง Google Sheet ได้ — กรุณาตรวจสอบใน Apps Script ว่าตั้งค่า Who has access เป็น "ทุกคน (Anyone)" และใช้ URL ที่ลงท้ายด้วย /exec');
+                }
             }
 
             if (statusEl) {
@@ -4220,7 +4283,7 @@ async function handleSaveMigrantRecord(e) {
                 statusEl.style.color = '#065f46';
                 statusEl.style.backgroundColor = 'rgba(16, 185, 129, 0.16)';
                 statusEl.innerHTML = isEditMode
-                    ? `✅ <strong>แก้ไขข้อมูลผู้ป่วย (${escapeHtml(tno || hn || fullName)}) ในชีต TB_Migrant (แถวที่ ${result.updatedRow}) เรียบร้อยแล้ว!</strong>`
+                    ? `✅ <strong>แก้ไขข้อมูลผู้ป่วย (${escapeHtml(tno || hn || fullName)}) ในชีต TB_Migrant${confirmedRowNum} เรียบร้อยแล้ว!</strong>`
                     : `✅ <strong>บันทึกข้อมูลผู้ป่วย (${escapeHtml(tno || hn || fullName)}) ลงชีต TB_Migrant เรียบร้อยแล้ว!</strong><br><span style="font-size:12px;">กราฟทั้ง 6 หมวดได้รับการอัปเดตทันที สามารถกรอกรายถัดไปต่อได้เลย</span>`;
             }
 
