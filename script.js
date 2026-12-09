@@ -4186,12 +4186,33 @@ async function handleSaveMigrantRecord(e) {
                 : '⏳ กำลังบันทึกข้อมูลลงชีต <strong>TB_Migrant</strong> ใน Google Sheet...';
         }
         try {
-            await fetch(GOOGLE_SCRIPT_WEBAPP_URL, {
+            const res = await fetch(GOOGLE_SCRIPT_WEBAPP_URL, {
                 method: 'POST',
-                mode: 'no-cors',
+                redirect: 'follow',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify(apiPayload)
             });
+
+            let result = null;
+            const rawText = await res.text();
+            try {
+                result = JSON.parse(rawText);
+            } catch (parseErr) {
+                throw new Error('Google Apps Script ไม่ได้ตอบกลับเป็น JSON (กรุณาตรวจสอบสิทธิ์ Who has access: Anyone และ URL ลงท้ายด้วย /exec)');
+            }
+
+            if (result && result.status === 'error') {
+                throw new Error(result.message || 'Google Apps Script แจ้งข้อผิดพลาด');
+            }
+
+            // ตรวจจับกรณี Web App URL ยังเป็นโค้ดเวอร์ชันเก่า (ไม่รู้จัก action: add_migrant / update_migrant)
+            if (result && result.message === 'No rows to add' && result.added === 0) {
+                throw new Error('โค้ด Google Apps Script บน Sheet ยังเป็นเวอร์ชันเก่า! กรุณานำไฟล์ google_apps_script.js ตัวใหม่ไปวางทับ แล้วกด Deploy > Manage deployments > แก้ไข (ไอคอนดินสอ) > เลือก "New version" > Deploy');
+            }
+
+            if (isEditMode && (!result || !result.updatedRow)) {
+                throw new Error('Google Sheet ไม่ได้ยืนยันการแก้ไขแถวข้อมูล (กรุณา Deploy โค้ด google_apps_script.js เวอร์ชันใหม่)');
+            }
 
             if (statusEl) {
                 statusEl.style.display = 'block';
@@ -4199,15 +4220,15 @@ async function handleSaveMigrantRecord(e) {
                 statusEl.style.color = '#065f46';
                 statusEl.style.backgroundColor = 'rgba(16, 185, 129, 0.16)';
                 statusEl.innerHTML = isEditMode
-                    ? `✅ <strong>แก้ไขข้อมูลผู้ป่วย (${tno || hn || fullName}) ในชีต TB_Migrant เรียบร้อยแล้ว!</strong>`
-                    : `✅ <strong>บันทึกข้อมูลผู้ป่วย (${tno || hn || fullName}) ลงชีต TB_Migrant เรียบร้อยแล้ว!</strong><br><span style="font-size:12px;">กราฟทั้ง 6 หมวดได้รับการอัปเดตทันที สามารถกรอกรายถัดไปต่อได้เลย</span>`;
+                    ? `✅ <strong>แก้ไขข้อมูลผู้ป่วย (${escapeHtml(tno || hn || fullName)}) ในชีต TB_Migrant (แถวที่ ${result.updatedRow}) เรียบร้อยแล้ว!</strong>`
+                    : `✅ <strong>บันทึกข้อมูลผู้ป่วย (${escapeHtml(tno || hn || fullName)}) ลงชีต TB_Migrant เรียบร้อยแล้ว!</strong><br><span style="font-size:12px;">กราฟทั้ง 6 หมวดได้รับการอัปเดตทันที สามารถกรอกรายถัดไปต่อได้เลย</span>`;
             }
 
             const banner = document.getElementById('migrantStatusBanner');
             if (banner) {
                 banner.style.display = 'flex';
                 banner.innerHTML = isEditMode
-                    ? `<span>✅ อัปเดตข้อมูล (${tno || hn || fullName}) ในชีต <strong>TB_Migrant</strong> สำเร็จ</span>`
+                    ? `<span>✅ อัปเดตข้อมูล (${escapeHtml(tno || hn || fullName)}) ในชีต <strong>TB_Migrant</strong> สำเร็จ</span>`
                     : `<span>✅ บันทึกข้อมูลใหม่ลงชีต <strong>TB_Migrant</strong> สำเร็จ (รวม ${migrantRawData.length.toLocaleString()} ราย)</span>`;
                 setTimeout(() => { banner.style.display = 'none'; }, 4000);
             }
@@ -4218,7 +4239,9 @@ async function handleSaveMigrantRecord(e) {
             if (statusEl) {
                 statusEl.style.display = 'block';
                 statusEl.className = 'sync-banner error';
-                statusEl.innerHTML = `❌ <strong>ส่งข้อมูลเข้า Google Sheet ไม่สำเร็จ:</strong> ${err.message}`;
+                statusEl.style.color = '#991b1b';
+                statusEl.style.backgroundColor = 'rgba(239, 68, 68, 0.14)';
+                statusEl.innerHTML = `❌ <strong>ยังไม่ได้บันทึกลง Google Sheet จริง:</strong><br><span style="font-size:12.5px;">${escapeHtml(err.message)}</span>`;
             }
         } finally {
             if (submitBtn) submitBtn.disabled = false;
