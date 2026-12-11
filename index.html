@@ -5,7 +5,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>รายงานข้อมูลการขึ้นทะเบียนผู้ป่วยวัณโรค (TB) | โรงพยาบาลเชียงรายประชานุเคราะห์</title>
-    <link rel="stylesheet" href="style.css?v=51">
+    <link rel="stylesheet" href="style.css?v=54">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -63,6 +63,9 @@
 
                 <div id="sidebarMainDataActions" class="filter-group main-data-actions-card">
                     <div class="sidebar-main-actions-title">📂 จัดการข้อมูลหลัก (Data)</div>
+                    <button type="button" id="btnViewIncompleteMain" class="btn-sidebar-warning">
+                        <span class="icon">⚠️</span> ข้อมูลที่ต้องแก้ไข
+                    </button>
                     <button type="button" id="btnTriggerExcelImportSidebar" class="btn-import-sidebar">
                         <span class="icon">📥</span> นำเข้าไฟล์ Excel
                     </button>
@@ -71,7 +74,8 @@
                     <button id="btnOpenSheetSettingsSidebar" type="button" class="btn-sidebar-outline">
                         <span class="icon">⚙️</span> ตั้งค่าเชื่อมต่อ Sheet
                     </button>
-                    <button id="btnClearAllSidebar" type="button" class="btn-settings-sidebar btn-danger-sidebar" style="margin-top: 2px;">
+                    <div class="sidebar-danger-divider"></div>
+                    <button id="btnClearAllSidebar" type="button" class="btn-settings-sidebar btn-danger-sidebar" style="margin-top: 0;">
                         <span class="icon">🗑️</span> ลบข้อมูลทั้งหมด
                     </button>
                 </div>
@@ -989,12 +993,51 @@
                     </table>
                 </div>
             </div>
-            <div class="modal-footer" style="display: flex; justify-content: flex-end;">
+            <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <span id="migrantAllSheetStatusPill" class="sheet-status-pill">🟡 กำลังตรวจสอบสถานะ Sheet...</span>
+                    <button type="button" id="btnOpenSheetSettingsFromAllModal" class="btn-secondary" style="padding: 8px 14px; font-size: 13px;" title="ตั้งค่า URL เชื่อมต่อ Google Sheet">⚙️ ตั้งค่า Sheet</button>
+                </div>
                 <button type="button" id="closeMigrantAllFooterBtn" class="btn-secondary" style="padding: 9px 18px;">ปิดหน้าต่าง</button>
             </div>
         </div>
     </div>
 
-    <script src="script.js?v=64"></script>
+    <!-- Main Data Incomplete Records Modal (Protected by 6115) -->
+    <div id="mainIncompleteModal" class="modal-overlay modal-layer-base" style="display: none;">
+        <div class="modal-card migrant-all-modal-card">
+            <div class="modal-header">
+                <h3>⚠️ ข้อมูลผู้ป่วยหลักที่บันทึกไม่ครบ (ตามกราฟต่างๆ)</h3>
+                <button type="button" id="closeMainIncompleteModal" class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body migrant-all-body">
+                <div class="migrant-all-controls">
+                    <input type="text" id="mainIncompleteSearchInput" class="filter-input" placeholder="🔍 ค้นหา HN, PNAME หรือชื่อกราฟที่ขาด..." style="flex: 1; min-width: 220px; padding: 8px 12px; font-size: 13px;">
+                    <select id="mainIncompleteFieldFilter" class="filter-input" style="padding: 8px 12px; font-size: 13px; min-width: 190px;">
+                        <option value="all">ทุกกราฟที่ข้อมูลไม่ครบ</option>
+                    </select>
+                    <span id="mainIncompleteCountLabel" style="font-size: 13px; color: var(--text-muted); font-weight: 600;"></span>
+                </div>
+                <div class="opd-summary-table-container scrollable-table-container" style="max-height: 62vh;">
+                    <table class="opd-summary-table">
+                        <thead><tr>
+                            <th style="width:55px;text-align:center;">ลำดับ</th>
+                            <th style="width:110px;">HN</th>
+                            <th style="min-width:190px;">ชื่อ - สกุล (PNAME)</th>
+                            <th style="width:110px;">DATE_REGIS</th>
+                            <th style="width:90px;text-align:center;">ไม่ครบ</th>
+                            <th>รายละเอียดที่ลงไม่ครบ (ตามกราฟต่างๆ)</th>
+                        </tr></thead>
+                        <tbody id="mainIncompleteTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer" style="display: flex; justify-content: flex-end;">
+                <button type="button" id="closeMainIncompleteFooterBtn" class="btn-secondary" style="padding: 9px 18px;">ปิดหน้าต่าง</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js?v=69"></script>
 </body>
 </html>

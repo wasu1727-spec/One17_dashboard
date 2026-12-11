@@ -85,6 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupDatasetTabs();
     setupExcelImport();
     setupClearAllData();
+    loadSharedWebAppConfig();
     loadMigrantSheetData();
     const tbody = document.getElementById('tableBody');
     if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 40px; color: #9ec5b5;">กำลังโหลดข้อมูลจาก Google Sheets...</td></tr>';
@@ -2169,9 +2170,9 @@ function setupExcelImport() {
         });
     }
 
-    // Save Web App URL
+    // Save Web App URL (บันทึกลงเครื่องนี้ + ซิงค์เข้าชีต Config ใน Google Sheet เพื่อให้เครื่องอื่นใช้งานได้เลย)
     if (btnSaveUrl) {
-        btnSaveUrl.addEventListener('click', () => {
+        btnSaveUrl.addEventListener('click', async () => {
             const val = inputUrl ? inputUrl.value.trim() : '';
             GOOGLE_SCRIPT_WEBAPP_URL = val;
             if (val) {
@@ -2179,14 +2180,38 @@ function setupExcelImport() {
             } else {
                 localStorage.removeItem('clinic_google_webapp_url');
             }
+
+            if (val && /^https:\/\/script\.google\.com\/macros\/s\//i.test(val)) {
+                if (statusBox) {
+                    statusBox.style.display = 'block';
+                    statusBox.style.backgroundColor = 'rgba(59, 130, 246, 0.15)';
+                    statusBox.style.border = '1px solid rgba(59, 130, 246, 0.4)';
+                    statusBox.style.color = '#60a5fa';
+                    statusBox.innerHTML = '⏳ กำลังบันทึกและซิงค์ URL ลง Google Sheet (ชีต Config)...';
+                }
+                try {
+                    await fetch(val, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ action: 'save_config', webappUrl: val })
+                    });
+                } catch (cfgErr) {
+                    console.warn('Sync Config URL warning:', cfgErr);
+                }
+            }
+
             if (statusBox) {
                 statusBox.style.display = 'block';
                 statusBox.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
                 statusBox.style.border = '1px solid rgba(16, 185, 129, 0.4)';
                 statusBox.style.color = '#34d399';
-                statusBox.innerHTML = '✅ บันทึกการตั้งค่าเรียบร้อยแล้ว!';
+                statusBox.innerHTML = val
+                    ? '✅ บันทึกและซิงค์ Web App URL เรียบร้อยแล้ว!<br><span style="font-size:12px;">เมื่อเปิดจากคอมพิวเตอร์เครื่องอื่น ระบบจะดึง URL นี้มาใช้งานให้อัตโนมัติ</span>'
+                    : '✅ ล้างค่า URL เรียบร้อยแล้ว';
             }
-            setTimeout(closeSettings, 1000);
+            if (typeof updateMigrantAllSheetStatusBadge === 'function') updateMigrantAllSheetStatusBadge();
+            setTimeout(closeSettings, 1300);
         });
     }
 
@@ -2207,20 +2232,38 @@ function setupExcelImport() {
             }
 
             try {
-                // Ping Web App with a simple GET
-                await fetch(val + (val.includes('?') ? '&' : '?') + 'ping=1', { mode: 'no-cors' });
+                // ทดสอบอ่าน JSON ตอบกลับจริงจาก doGet เพื่อตรวจเช็กเวอร์ชัน v2.0
+                const pingUrl = val + (val.includes('?') ? '&' : '?') + 'ping=1&_t=' + Date.now();
+                let verifiedMsg = '';
+                let isOldVer = false;
+                try {
+                    const res = await fetch(pingUrl, { redirect: 'follow' });
+                    const txt = await res.text();
+                    const json = JSON.parse(txt);
+                    if (json && json.supportsMigrantEdit) {
+                        verifiedMsg = '🟢 เชื่อมต่อสำเร็จ! (Apps Script v2.0 พร้อมใช้งานครบทุกฟังก์ชัน)';
+                    } else {
+                        isOldVer = true;
+                        verifiedMsg = '🟡 เชื่อมต่อได้ แต่โค้ด Apps Script ยังเป็นเวอร์ชันเก่า — กรุณา Deploy ไฟล์ google_apps_script.js เป็น New version';
+                    }
+                } catch (corsErr) {
+                    // กรณีติด CORS จาก file:// ให้ทดสอบ ping สำรองแบบ no-cors
+                    await fetch(pingUrl, { mode: 'no-cors' });
+                    verifiedMsg = '🟢 เชื่อมต่อกับ Google Apps Script สำเร็จ พร้อมใช้งาน!';
+                }
+
                 if (statusBox) {
-                    statusBox.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
-                    statusBox.style.border = '1px solid rgba(16, 185, 129, 0.4)';
-                    statusBox.style.color = '#34d399';
-                    statusBox.innerHTML = '🟢 เชื่อมต่อกับ Google Apps Script สำเร็จ พร้อมใช้งาน!';
+                    statusBox.style.backgroundColor = isOldVer ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)';
+                    statusBox.style.border = isOldVer ? '1px solid rgba(245, 158, 11, 0.45)' : '1px solid rgba(16, 185, 129, 0.4)';
+                    statusBox.style.color = isOldVer ? '#fbbf24' : '#34d399';
+                    statusBox.innerHTML = verifiedMsg;
                 }
             } catch (err) {
                 if (statusBox) {
                     statusBox.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
                     statusBox.style.border = '1px solid rgba(239, 68, 68, 0.4)';
                     statusBox.style.color = '#f87171';
-                    statusBox.innerHTML = '❌ ไม่สามารถเชื่อมต่อได้: ' + err.message;
+                    statusBox.innerHTML = '❌ ไม่สามารถเชื่อมต่อได้: ' + escapeHtml(err.message);
                 }
             }
         });
@@ -2879,6 +2922,54 @@ function updateSidebarForActiveTab() {
         el.style.display = isMig ? 'none' : '';
     });
 }
+
+function loadSharedWebAppConfig() {
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=Config&tqx=out:json&_t=${Date.now()}`;
+    try {
+        fetch(url)
+            .then(res => res.text())
+            .then(text => {
+                const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
+                if (match && match[1]) {
+                    window.parseSharedConfigJSONP(JSON.parse(match[1]));
+                }
+            })
+            .catch(() => {
+                const sc = document.createElement('script');
+                sc.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=Config&tqx=responseHandler:parseSharedConfigJSONP&_t=${Date.now()}`;
+                document.body.appendChild(sc);
+            });
+    } catch (e) {
+        console.warn('loadSharedWebAppConfig skip:', e);
+    }
+}
+
+window.parseSharedConfigJSONP = function(response) {
+    try {
+        if (!response || response.status === 'error' || !response.table || !response.table.cols) return;
+        const cols = response.table.cols.map(c => c ? String(c.label || c.id || '').trim().toLowerCase() : '');
+        const keyIdx = cols.indexOf('key');
+        const valIdx = cols.indexOf('value');
+        if (keyIdx === -1 || valIdx === -1) return; // ป้องกันกรณีชีต Config ยังไม่ถูกสร้างแล้ว GViz คืนชีต Data
+
+        const rows = response.table.rows || [];
+        for (const rw of rows) {
+            if (!rw || !rw.c) continue;
+            const k = rw.c[keyIdx] && rw.c[keyIdx].v ? String(rw.c[keyIdx].v).trim() : '';
+            const v = rw.c[valIdx] && rw.c[valIdx].v ? String(rw.c[valIdx].v).trim() : '';
+            if (k === 'WEBAPP_URL' && /^https:\/\/script\.google\.com\/macros\/s\//i.test(v)) {
+                GOOGLE_SCRIPT_WEBAPP_URL = v;
+                try {
+                    localStorage.setItem('clinic_google_webapp_url', v);
+                } catch (err) {}
+                if (typeof updateMigrantAllSheetStatusBadge === 'function') updateMigrantAllSheetStatusBadge();
+                break;
+            }
+        }
+    } catch (err) {
+        console.warn('parseSharedConfigJSONP error:', err);
+    }
+};
 
 function loadMigrantSheetData(showLoadedBanner = false) {
     const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${SHEET_MIGRANT_GID}&tqx=out:json&_t=${Date.now()}`;
@@ -3721,6 +3812,10 @@ function requestOpenMigrantForm(actionObj = { type: 'add' }) {
             if (titleEl) titleEl.textContent = '🔒 ยืนยันรหัสผ่านก่อนลบข้อมูลทั้งหมด';
             if (descEl) descEl.innerHTML = 'กรุณากรอกรหัสผ่านเพื่อดำเนินการ <strong>ลบข้อมูลทั้งหมด</strong>';
             if (confirmBtn) confirmBtn.textContent = '🔓 ยืนยันลบข้อมูล';
+        } else if (pendingMigrantAction.type === 'main_incomplete') {
+            if (titleEl) titleEl.textContent = '🔒 ยืนยันรหัสผ่าน (ข้อมูลที่ต้องแก้ไข)';
+            if (descEl) descEl.innerHTML = 'กรุณากรอกรหัสผ่านเพื่อดูรายชื่อผู้ป่วยที่บันทึกข้อมูลไม่ครบตามกราฟต่างๆ (<code>Data</code>)';
+            if (confirmBtn) confirmBtn.textContent = '🔓 ยืนยันเข้าดูข้อมูล';
         } else {
             if (titleEl) titleEl.textContent = '🔒 ยืนยันรหัสผ่านก่อนบันทึกข้อมูล';
             if (descEl) descEl.innerHTML = 'กรุณากรอกรหัสผ่านเพื่อเปิดแบบฟอร์มบันทึกข้อมูลผู้ป่วยต่างด้าว (<code>TB_Migrant</code>)';
@@ -3818,6 +3913,20 @@ function closeMigrantFormSafely() {
     }
 }
 
+function updateMigrantAllSheetStatusBadge() {
+    const pill = document.getElementById('migrantAllSheetStatusPill');
+    if (!pill) return;
+    if (GOOGLE_SCRIPT_WEBAPP_URL) {
+        pill.className = 'sheet-status-pill connected';
+        pill.textContent = '🟢 เชื่อมต่อ Google Sheet แล้ว';
+        pill.title = GOOGLE_SCRIPT_WEBAPP_URL;
+    } else {
+        pill.className = 'sheet-status-pill disconnected';
+        pill.textContent = '🟠 ยังไม่ได้ตั้งค่า Sheet (บันทึกเฉพาะหน้าจอ)';
+        pill.title = 'กรุณากดปุ่ม ⚙️ ตั้งค่า Sheet เพื่อใส่ Web App URL';
+    }
+}
+
 function openAllMigrantRecordsModal() {
     if (!migrantFormUnlocked) {
         requestOpenMigrantForm({ type: 'all' });
@@ -3826,6 +3935,7 @@ function openAllMigrantRecordsModal() {
     const modal = document.getElementById('migrantAllRecordsModal');
     const searchEl = document.getElementById('migrantAllSearchInput');
     if (searchEl) searchEl.value = '';
+    updateMigrantAllSheetStatusBadge();
     renderAllMigrantRecordsTable();
     if (modal) {
         modal.style.zIndex = '9990';
@@ -3920,6 +4030,25 @@ function setupMigrantEntryFeature() {
         if (btn) btn.addEventListener('click', () => requestOpenMigrantForm({ type: 'add' }));
     });
 
+    const btnIncompleteMain = document.getElementById('btnViewIncompleteMain');
+    if (btnIncompleteMain) {
+        btnIncompleteMain.addEventListener('click', () => requestMainPasscode('main_incomplete'));
+    }
+    const incModal = document.getElementById('mainIncompleteModal');
+    const closeIncBtn = document.getElementById('closeMainIncompleteModal');
+    const closeIncFooterBtn = document.getElementById('closeMainIncompleteFooterBtn');
+    const incSearchEl = document.getElementById('mainIncompleteSearchInput');
+    const incFilterEl = document.getElementById('mainIncompleteFieldFilter');
+    if (closeIncBtn) closeIncBtn.addEventListener('click', closeMainIncompleteModal);
+    if (closeIncFooterBtn) closeIncFooterBtn.addEventListener('click', closeMainIncompleteModal);
+    if (incModal) {
+        incModal.addEventListener('click', e => {
+            if (e.target === incModal) closeMainIncompleteModal();
+        });
+    }
+    if (incSearchEl) incSearchEl.addEventListener('input', renderMainIncompleteTable);
+    if (incFilterEl) incFilterEl.addEventListener('change', renderMainIncompleteTable);
+
     ['btnShowAllMigrantRecords', 'btnShowAllMigrantSidebar'].forEach(id => {
         const btn = document.getElementById(id);
         if (btn) btn.addEventListener('click', () => requestOpenMigrantForm({ type: 'all' }));
@@ -3930,6 +4059,15 @@ function setupMigrantEntryFeature() {
     const closeAllFooterBtn = document.getElementById('closeMigrantAllFooterBtn');
     const allSearchEl = document.getElementById('migrantAllSearchInput');
     const addFromAllBtn = document.getElementById('btnAddFromAllModal');
+    const settingsFromAllBtn = document.getElementById('btnOpenSheetSettingsFromAllModal');
+
+    if (settingsFromAllBtn) {
+        settingsFromAllBtn.addEventListener('click', () => {
+            if (typeof window.__openSheetSettingsModal === 'function') {
+                window.__openSheetSettingsModal();
+            }
+        });
+    }
 
     if (closeAllBtn) closeAllBtn.addEventListener('click', closeAllMigrantRecordsModal);
     if (closeAllFooterBtn) closeAllFooterBtn.addEventListener('click', closeAllMigrantRecordsModal);
@@ -3976,7 +4114,11 @@ function setupMigrantEntryFeature() {
             e.preventDefault();
             const entered = pwInput ? String(pwInput.value || '').trim() : '';
 
-            const isMainAction = pendingMigrantAction && (pendingMigrantAction.type === 'main_import' || pendingMigrantAction.type === 'main_clear_all');
+            const isMainAction = pendingMigrantAction && (
+                pendingMigrantAction.type === 'main_import' ||
+                pendingMigrantAction.type === 'main_clear_all' ||
+                pendingMigrantAction.type === 'main_incomplete'
+            );
             const expectedPasscode = isMainAction ? MAIN_DATA_PASSCODE : MIGRANT_FORM_PASSCODE;
 
             if (entered !== expectedPasscode) {
@@ -4012,6 +4154,9 @@ function setupMigrantEntryFeature() {
             } else if (pendingMigrantAction && pendingMigrantAction.type === 'main_clear_all') {
                 migrantFormUnlocked = false;
                 handleClearAllData();
+            } else if (pendingMigrantAction && pendingMigrantAction.type === 'main_incomplete') {
+                migrantFormUnlocked = false;
+                openMainIncompleteModal();
             } else if (pendingMigrantAction && pendingMigrantAction.type === 'all') {
                 migrantFormUnlocked = true;
                 openAllMigrantRecordsModal();
@@ -4055,11 +4200,141 @@ function setupMigrantEntryFeature() {
         const st = document.getElementById('sheetSettingsModal');
         const fm = document.getElementById('migrantFormModal');
         const al = document.getElementById('migrantAllRecordsModal');
+        const inc = document.getElementById('mainIncompleteModal');
         if (pw && pw.style.display === 'flex') { closePwModal(); return; }
         if (st && st.style.display === 'flex') { st.style.display = 'none'; return; }
         if (fm && fm.style.display === 'flex') { closeMigrantFormSafely(); return; }
-        if (al && al.style.display === 'flex') { closeAllMigrantRecordsModal(); }
+        if (al && al.style.display === 'flex') { closeAllMigrantRecordsModal(); return; }
+        if (inc && inc.style.display === 'flex') { closeMainIncompleteModal(); }
     });
+}
+
+// ==========================================================
+// MAIN DATA INCOMPLETE RECORDS AUDIT (ข้อมูลที่ต้องแก้ไข - รหัส 6115)
+// ==========================================================
+const MAIN_CHART_AUDIT_FIELDS = [
+    { key: 'opd', label: 'OPD / IPD (แผนก)', check: d => !d.opd || d.opd === 'ไม่ระบุ OPD' || d.opd === '-' },
+    { key: 'ampRaw', label: 'เขตพื้นที่ (อำเภอ)', check: d => !d.ampRaw || d.ampRaw === '-' },
+    { key: 'nation', label: 'สัญชาติ (NATION)' },
+    { key: 'classify', label: 'ประเภทวัณโรค (CLASSIFY)' },
+    { key: 'group_age_y', label: 'กลุ่มอายุ (GROUP_AGE_Y)' },
+    { key: 'b24_result', label: 'ผลตรวจ B24 / HIV' },
+    { key: 'summary', label: 'ผลสรุปแล็บ (TB_site)' },
+    { key: 'rx_result', label: 'ผลการรักษา (RX_RESULT)' },
+    { key: 'risk_group', label: 'กลุ่มเสี่ยง (RISK_GROUP)' },
+    { key: 'risk_type', label: 'ประเภทความเสี่ยง (RISK_TYPE)' },
+    { key: 'regis_type', label: 'ประเภทขึ้นทะเบียน (REGIS_TYPE)' },
+    { key: 'afb_result', label: 'ผลตรวจเสมหะ (AFB_RESULT)' }
+];
+
+function isMissingMainChartVal(v) {
+    const s = String(v === null || v === undefined ? '' : v).trim();
+    return !s || s === '-' || s === 'ไม่ระบุ' || s.toLowerCase() === 'null' || s.toLowerCase() === 'undefined';
+}
+
+function getMainRecordMissingFields(d) {
+    const missing = [];
+    MAIN_CHART_AUDIT_FIELDS.forEach(f => {
+        const isMiss = f.check ? f.check(d) : isMissingMainChartVal(d[f.key]);
+        if (isMiss) missing.push({ key: f.key, label: f.label });
+    });
+    return missing;
+}
+
+function openMainIncompleteModal() {
+    const modal = document.getElementById('mainIncompleteModal');
+    const searchEl = document.getElementById('mainIncompleteSearchInput');
+    const filterEl = document.getElementById('mainIncompleteFieldFilter');
+    if (searchEl) searchEl.value = '';
+    if (filterEl) {
+        const sourceRows = (filteredData && filteredData.length > 0) ? filteredData : rawData;
+        const fieldCounts = {};
+        let totalIncompletePeople = 0;
+
+        MAIN_CHART_AUDIT_FIELDS.forEach(f => { fieldCounts[f.key] = 0; });
+        sourceRows.forEach(d => {
+            const miss = getMainRecordMissingFields(d);
+            if (miss.length > 0) {
+                totalIncompletePeople++;
+                miss.forEach(m => { fieldCounts[m.key] = (fieldCounts[m.key] || 0) + 1; });
+            }
+        });
+
+        filterEl.innerHTML = `<option value="all">ทุกกราฟที่ข้อมูลไม่ครบ (${totalIncompletePeople.toLocaleString()} ราย)</option>`;
+        MAIN_CHART_AUDIT_FIELDS.forEach(f => {
+            const cnt = fieldCounts[f.key] || 0;
+            const opt = document.createElement('option');
+            opt.value = f.key;
+            opt.textContent = `เฉพาะ: ${f.label} (${cnt.toLocaleString()} ราย)`;
+            filterEl.appendChild(opt);
+        });
+        filterEl.value = 'all';
+    }
+    renderMainIncompleteTable();
+    if (modal) {
+        modal.style.zIndex = '9990';
+        modal.style.display = 'flex';
+    }
+}
+
+function closeMainIncompleteModal() {
+    const modal = document.getElementById('mainIncompleteModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function renderMainIncompleteTable() {
+    const tbody = document.getElementById('mainIncompleteTbody');
+    const countLabel = document.getElementById('mainIncompleteCountLabel');
+    const searchEl = document.getElementById('mainIncompleteSearchInput');
+    const filterEl = document.getElementById('mainIncompleteFieldFilter');
+    if (!tbody) return;
+
+    const sourceRows = (filteredData && filteredData.length > 0) ? filteredData : rawData;
+    const term = searchEl ? searchEl.value.toLowerCase().trim() : '';
+    const fieldFilter = filterEl ? filterEl.value : 'all';
+
+    const audited = sourceRows
+        .map(d => ({ d, missing: getMainRecordMissingFields(d) }))
+        .filter(item => item.missing.length > 0)
+        .filter(({ d, missing }) => {
+            if (fieldFilter !== 'all' && !missing.some(m => m.key === fieldFilter)) return false;
+            if (term) {
+                const hn = String(d.id || '').toLowerCase();
+                const pname = String(d.name || '').toLowerCase();
+                const missText = missing.map(m => m.label.toLowerCase()).join(' ');
+                return hn.includes(term) || pname.includes(term) || missText.includes(term);
+            }
+            return true;
+        });
+
+    if (countLabel) {
+        countLabel.textContent = `พบไม่ครบ ${audited.length.toLocaleString()} / ${sourceRows.length.toLocaleString()} ราย`;
+    }
+
+    if (sourceRows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 28px; color: var(--text-muted); font-weight: 500;">⏳ กำลังโหลดข้อมูล หรือยังไม่มีข้อมูลผู้ป่วยในระบบ</td></tr>';
+        return;
+    }
+
+    if (audited.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 28px; color: #34d399; font-weight: 600;">✅ ไม่พบข้อมูลที่บันทึกไม่ครบตามเงื่อนไขที่เลือก</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = audited.map(({ d, missing }, idx) => `
+        <tr>
+            <td style="text-align:center; color: var(--text-muted);">${idx + 1}</td>
+            <td><strong>${escapeHtml(d.id || '-')}</strong></td>
+            <td>${escapeHtml(d.name || '-')}</td>
+            <td>${escapeHtml(d.date || '-')}</td>
+            <td style="text-align:center; font-weight:700; color:#fbbf24;">${missing.length} จุด</td>
+            <td>
+                <div class="missing-tags-wrap">
+                    ${missing.map(m => `<span class="missing-field-tag">${escapeHtml(m.label)}</span>`).join('')}
+                </div>
+            </td>
+        </tr>
+    `).join('');
 }
 
 async function handleSaveMigrantRecord(e) {
