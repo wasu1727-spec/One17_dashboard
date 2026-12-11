@@ -888,10 +888,11 @@
                         </div>
                         <div class="migrant-field">
                             <label for="migInputTbSite">ตำแหน่งวัณโรค / รหัส (<code>TB_Site</code>)</label>
-                            <input type="text" id="migInputTbSite" name="TB_Site" list="listMigTbSite" class="filter-input" placeholder="เช่น 0 หรือ 1">
+                            <input type="text" id="migInputTbSite" name="TB_Site" list="listMigTbSite" class="filter-input" placeholder="เลือกหรือพิมพ์ เช่น PTB(B+), PTB(B-), EP">
                             <datalist id="listMigTbSite">
-                                <option value="0"></option>
-                                <option value="1"></option>
+                                <option value="PTB(B+)">วัณโรคปอด เสมหะพบเชื้อ (B+)</option>
+                                <option value="PTB(B-)">วัณโรคปอด เสมหะไม่พบเชื้อ (B-)</option>
+                                <option value="EP">วัณโรคนอกปอด (EP)</option>
                             </datalist>
                         </div>
                         <div class="migrant-field">
@@ -1038,6 +1039,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=69"></script>
+    <script src="script.js?v=70"></script>
 </body>
 </html>
