@@ -69,12 +69,17 @@ window.google = window.google || {};
 window.google.visualization = window.google.visualization || {};
 window.google.visualization.Query = window.google.visualization.Query || {};
 window.google.visualization.Query.setResponse = function(response) {
-    // ตรวจสอบว่าเป็นข้อมูลจากชีต Tb_Migrant หรือชีตหลัก Data
+    // ตรวจสอบว่าเป็นข้อมูลจากชีต Config, Tb_Migrant หรือชีตหลัก Data
     const colLabels = (response && response.table && response.table.cols)
         ? response.table.cols.map(c => (c && (c.label || c.id || '')).toLowerCase())
         : [];
+    const firstRow = (response && response.table && response.table.rows && response.table.rows[0] && response.table.rows[0].c) || [];
+    const firstCell = firstRow[0] && firstRow[0].v ? String(firstRow[0].v).trim().toLowerCase() : '';
+    const isConfig = (colLabels.includes('key') && colLabels.includes('value')) || firstCell === 'webapp_url' || firstCell === 'key';
     const isMigrant = colLabels.some(lbl => lbl === 'name_lastname' || lbl === 'tno.' || lbl === 'tb_site');
-    if (isMigrant && typeof window.parseMigrantSheetJSONP === 'function') {
+    if (isConfig && typeof window.parseSharedConfigJSONP === 'function') {
+        window.parseSharedConfigJSONP(response);
+    } else if (isMigrant && typeof window.parseMigrantSheetJSONP === 'function') {
         window.parseMigrantSheetJSONP(response);
     } else if (typeof window.parseGoogleSheetJSONP === 'function') {
         window.parseGoogleSheetJSONP(response);
@@ -2135,7 +2140,7 @@ function setupExcelImport() {
     }
 
     // Settings Modal Handlers
-    const openSettings = () => {
+    const renderSettingsStatus = () => {
         if (inputUrl) inputUrl.value = GOOGLE_SCRIPT_WEBAPP_URL || '';
         if (statusBox) {
             if (GOOGLE_SCRIPT_WEBAPP_URL) {
@@ -2148,9 +2153,18 @@ function setupExcelImport() {
                 statusBox.style.display = 'none';
             }
         }
+    };
+
+    const openSettings = () => {
+        renderSettingsStatus();
         if (settingsModal) {
             settingsModal.style.zIndex = '10020';
             settingsModal.style.display = 'flex';
+        }
+        if (!GOOGLE_SCRIPT_WEBAPP_URL && typeof loadSharedWebAppConfig === 'function') {
+            loadSharedWebAppConfig().then((foundUrl) => {
+                if (foundUrl) renderSettingsStatus();
+            });
         }
     };
 
@@ -2181,7 +2195,12 @@ function setupExcelImport() {
                 localStorage.removeItem('clinic_google_webapp_url');
             }
 
+            let syncedToSheet = false;
+            let needsAppsScriptUpdate = false;
+            let syncWarning = '';
+
             if (val && /^https:\/\/script\.google\.com\/macros\/s\//i.test(val)) {
+                btnSaveUrl.disabled = true;
                 if (statusBox) {
                     statusBox.style.display = 'block';
                     statusBox.style.backgroundColor = 'rgba(59, 130, 246, 0.15)';
@@ -2190,28 +2209,75 @@ function setupExcelImport() {
                     statusBox.innerHTML = '⏳ กำลังบันทึกและซิงค์ URL ลง Google Sheet (ชีต Config)...';
                 }
                 try {
-                    await fetch(val, {
+                    const res = await fetch(val, {
                         method: 'POST',
-                        mode: 'no-cors',
+                        redirect: 'follow',
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                         body: JSON.stringify({ action: 'save_config', webappUrl: val })
                     });
-                } catch (cfgErr) {
-                    console.warn('Sync Config URL warning:', cfgErr);
+                    const txt = await res.text();
+                    const json = JSON.parse(txt);
+                    if (json && json.savedConfig === true) {
+                        syncedToSheet = true;
+                    } else if (json && json.status === 'error') {
+                        syncWarning = json.message || 'บันทึกชีต Config ไม่สำเร็จ';
+                    } else {
+                        needsAppsScriptUpdate = true;
+                    }
+                } catch (corsOrNetErr) {
+                    // กรณีติด CORS จาก file:// ให้ส่งแบบ no-cors แล้วตรวจสอบซ้ำจากชีต Config
+                    try {
+                        await fetch(val, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ action: 'save_config', webappUrl: val })
+                        });
+                        await new Promise(r => setTimeout(r, 1200));
+                        const verifiedUrl = await loadSharedWebAppConfig();
+                        if (verifiedUrl && verifiedUrl === val) {
+                            syncedToSheet = true;
+                        } else {
+                            needsAppsScriptUpdate = true;
+                        }
+                    } catch (fallbackErr) {
+                        syncWarning = fallbackErr.message || 'ไม่สามารถส่งคำสั่งไปยัง Google Apps Script ได้';
+                    }
+                } finally {
+                    btnSaveUrl.disabled = false;
                 }
+            } else if (val) {
+                syncWarning = 'รูปแบบ URL ไม่ถูกต้อง (ต้องขึ้นต้นด้วย https://script.google.com/macros/s/...)';
             }
 
             if (statusBox) {
                 statusBox.style.display = 'block';
-                statusBox.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
-                statusBox.style.border = '1px solid rgba(16, 185, 129, 0.4)';
-                statusBox.style.color = '#34d399';
-                statusBox.innerHTML = val
-                    ? '✅ บันทึกและซิงค์ Web App URL เรียบร้อยแล้ว!<br><span style="font-size:12px;">เมื่อเปิดจากคอมพิวเตอร์เครื่องอื่น ระบบจะดึง URL นี้มาใช้งานให้อัตโนมัติ</span>'
-                    : '✅ ล้างค่า URL เรียบร้อยแล้ว';
+                if (!val) {
+                    statusBox.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+                    statusBox.style.border = '1px solid rgba(16, 185, 129, 0.4)';
+                    statusBox.style.color = '#34d399';
+                    statusBox.innerHTML = '✅ ล้างค่า URL บนเครื่องนี้เรียบร้อยแล้ว';
+                } else if (syncedToSheet) {
+                    statusBox.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+                    statusBox.style.border = '1px solid rgba(16, 185, 129, 0.4)';
+                    statusBox.style.color = '#34d399';
+                    statusBox.innerHTML = '✅ บันทึกและซิงค์ลง Google Sheet (ชีต Config) เรียบร้อยแล้ว!<br><span style="font-size:12px;">เมื่อเปิดจากคอมพิวเตอร์เครื่องอื่น ระบบจะดึง URL นี้มาใช้งานให้อัตโนมัติ</span>';
+                } else if (needsAppsScriptUpdate) {
+                    statusBox.style.backgroundColor = 'rgba(245, 158, 11, 0.15)';
+                    statusBox.style.border = '1px solid rgba(245, 158, 11, 0.45)';
+                    statusBox.style.color = '#fbbf24';
+                    statusBox.innerHTML = '🟡 บันทึกบนเครื่องนี้แล้ว แต่ยังไม่ได้ซิงค์ลงชีต <strong>Config</strong>!<br><span style="font-size:12px;">โค้ด Apps Script บน Sheet ยังเป็นเวอร์ชันเก่า กรุณานำไฟล์ <code>google_apps_script.js</code> ล่าสุดไปวางทับแล้วกด Deploy &gt; Manage deployments &gt; แก้ไข &gt; <strong>New version</strong> จากนั้นกดบันทึกอีกครั้ง</span>';
+                } else {
+                    statusBox.style.backgroundColor = 'rgba(245, 158, 11, 0.15)';
+                    statusBox.style.border = '1px solid rgba(245, 158, 11, 0.45)';
+                    statusBox.style.color = '#fbbf24';
+                    statusBox.innerHTML = '⚠️ บันทึกบนเครื่องนี้แล้ว แต่ซิงค์ข้ามเครื่องไม่สำเร็จ: ' + escapeHtml(syncWarning);
+                }
             }
             if (typeof updateMigrantAllSheetStatusBadge === 'function') updateMigrantAllSheetStatusBadge();
-            setTimeout(closeSettings, 1300);
+            if (!val || syncedToSheet) {
+                setTimeout(closeSettings, 1500);
+            }
         });
     }
 
@@ -2240,8 +2306,11 @@ function setupExcelImport() {
                     const res = await fetch(pingUrl, { redirect: 'follow' });
                     const txt = await res.text();
                     const json = JSON.parse(txt);
-                    if (json && json.supportsMigrantEdit) {
-                        verifiedMsg = '🟢 เชื่อมต่อสำเร็จ! (Apps Script v2.0 พร้อมใช้งานครบทุกฟังก์ชัน)';
+                    if (json && json.supportsSharedConfig) {
+                        verifiedMsg = '🟢 เชื่อมต่อสำเร็จ! (Apps Script v2.1 รองรับซิงค์ข้ามเครื่องครบทุกฟังก์ชัน)';
+                    } else if (json && json.supportsMigrantEdit) {
+                        isOldVer = true;
+                        verifiedMsg = '🟡 เชื่อมต่อได้ แต่ยังไม่รองรับซิงค์ Config ข้ามเครื่อง — กรุณาอัปเดต google_apps_script.js (v2.1) และ Deploy เป็น New version';
                     } else {
                         isOldVer = true;
                         verifiedMsg = '🟡 เชื่อมต่อได้ แต่โค้ด Apps Script ยังเป็นเวอร์ชันเก่า — กรุณา Deploy ไฟล์ google_apps_script.js เป็น New version';
@@ -2440,6 +2509,9 @@ async function handleExcelFile(file) {
             }
 
             // จัดการเรื่องการ Sync บันทึกย้อนกลับลง Google Sheet
+            if (addedCount > 0 && typeof ensureWebAppUrl === 'function') {
+                await ensureWebAppUrl();
+            }
             if (addedCount > 0 && GOOGLE_SCRIPT_WEBAPP_URL) {
                 showImportResultModal(file.name, rows.length, addedCount, duplicateCount, rawData.length, 'syncing');
                 try {
@@ -2503,6 +2575,9 @@ function setupClearAllData() {
 
 async function handleClearAllData() {
     const total = rawData.length;
+    if (typeof ensureWebAppUrl === 'function') {
+        await ensureWebAppUrl();
+    }
     const hasSheet = !!GOOGLE_SCRIPT_WEBAPP_URL;
 
     let msg = `⚠️ ยืนยันการลบข้อมูลผู้ป่วยทั้งหมด ${total.toLocaleString()} ราย?\n\n`;
@@ -2924,44 +2999,71 @@ function updateSidebarForActiveTab() {
 }
 
 function loadSharedWebAppConfig() {
-    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=Config&tqx=out:json&_t=${Date.now()}`;
-    try {
-        fetch(url)
-            .then(res => res.text())
-            .then(text => {
-                const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
-                if (match && match[1]) {
-                    window.parseSharedConfigJSONP(JSON.parse(match[1]));
-                }
-            })
-            .catch(() => {
-                const sc = document.createElement('script');
-                sc.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=Config&tqx=responseHandler:parseSharedConfigJSONP&_t=${Date.now()}`;
-                document.body.appendChild(sc);
-            });
-    } catch (e) {
-        console.warn('loadSharedWebAppConfig skip:', e);
-    }
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=Config&headers=1&tqx=out:json&_t=${Date.now()}`;
+    return new Promise((resolve) => {
+        let settled = false;
+        const done = (val) => {
+            if (!settled) {
+                settled = true;
+                resolve(val || '');
+            }
+        };
+        try {
+            fetch(url)
+                .then(res => res.text())
+                .then(text => {
+                    const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
+                    if (match && match[1]) {
+                        const found = window.parseSharedConfigJSONP(JSON.parse(match[1]));
+                        done(found);
+                    } else {
+                        done('');
+                    }
+                })
+                .catch(() => {
+                    window.__onSharedConfigLoaded = (found) => done(found);
+                    const sc = document.createElement('script');
+                    sc.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=Config&headers=1&tqx=responseHandler:parseSharedConfigJSONP&_t=${Date.now()}`;
+                    sc.onerror = () => done('');
+                    document.body.appendChild(sc);
+                    setTimeout(() => done(GOOGLE_SCRIPT_WEBAPP_URL || ''), 4000);
+                });
+        } catch (e) {
+            console.warn('loadSharedWebAppConfig skip:', e);
+            done('');
+        }
+    });
 }
 
 window.parseSharedConfigJSONP = function(response) {
+    let foundUrl = '';
     try {
-        if (!response || response.status === 'error' || !response.table || !response.table.cols) return;
+        if (!response || response.status === 'error' || !response.table || !response.table.cols) return '';
         const cols = response.table.cols.map(c => c ? String(c.label || c.id || '').trim().toLowerCase() : '');
         const keyIdx = cols.indexOf('key');
         const valIdx = cols.indexOf('value');
-        if (keyIdx === -1 || valIdx === -1) return; // ป้องกันกรณีชีต Config ยังไม่ถูกสร้างแล้ว GViz คืนชีต Data
 
         const rows = response.table.rows || [];
         for (const rw of rows) {
             if (!rw || !rw.c) continue;
-            const k = rw.c[keyIdx] && rw.c[keyIdx].v ? String(rw.c[keyIdx].v).trim() : '';
-            const v = rw.c[valIdx] && rw.c[valIdx].v ? String(rw.c[valIdx].v).trim() : '';
-            if (k === 'WEBAPP_URL' && /^https:\/\/script\.google\.com\/macros\/s\//i.test(v)) {
+            let k = '';
+            let v = '';
+            if (keyIdx !== -1 && valIdx !== -1) {
+                k = rw.c[keyIdx] && rw.c[keyIdx].v ? String(rw.c[keyIdx].v).trim() : '';
+                v = rw.c[valIdx] && rw.c[valIdx].v ? String(rw.c[valIdx].v).trim() : '';
+            } else {
+                // Fallback กรณี GViz ไม่คืนชื่อคอลัมน์ Key/Value (คืน id A, B แทน)
+                k = rw.c[0] && rw.c[0].v ? String(rw.c[0].v).trim() : '';
+                v = rw.c[1] && rw.c[1].v ? String(rw.c[1].v).trim() : '';
+            }
+            if (k.toUpperCase() === 'WEBAPP_URL' && /^https:\/\/script\.google\.com\/macros\/s\//i.test(v)) {
+                foundUrl = v;
                 GOOGLE_SCRIPT_WEBAPP_URL = v;
                 try {
                     localStorage.setItem('clinic_google_webapp_url', v);
                 } catch (err) {}
+                const urlInput = document.getElementById('webAppUrlInput');
+                if (urlInput && !urlInput.value.trim()) urlInput.value = v;
                 if (typeof updateMigrantAllSheetStatusBadge === 'function') updateMigrantAllSheetStatusBadge();
                 break;
             }
@@ -2969,7 +3071,19 @@ window.parseSharedConfigJSONP = function(response) {
     } catch (err) {
         console.warn('parseSharedConfigJSONP error:', err);
     }
+    if (typeof window.__onSharedConfigLoaded === 'function') {
+        const cb = window.__onSharedConfigLoaded;
+        window.__onSharedConfigLoaded = null;
+        cb(foundUrl);
+    }
+    return foundUrl;
 };
+
+async function ensureWebAppUrl() {
+    if (GOOGLE_SCRIPT_WEBAPP_URL) return GOOGLE_SCRIPT_WEBAPP_URL;
+    await loadSharedWebAppConfig();
+    return GOOGLE_SCRIPT_WEBAPP_URL;
+}
 
 function loadMigrantSheetData(showLoadedBanner = false) {
     const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${SHEET_MIGRANT_GID}&tqx=out:json&_t=${Date.now()}`;
@@ -4452,6 +4566,9 @@ async function handleSaveMigrantRecord(e) {
             record: sheetRecord
         };
 
+    if (typeof ensureWebAppUrl === 'function') {
+        await ensureWebAppUrl();
+    }
     if (GOOGLE_SCRIPT_WEBAPP_URL) {
         if (statusEl) {
             statusEl.style.display = 'block';
