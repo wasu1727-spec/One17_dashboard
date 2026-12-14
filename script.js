@@ -3991,10 +3991,20 @@ function openUnlockedMigrantForm() {
     }
 
     fmModal.style.display = 'flex';
+    updateMigrantFormEmptyHighlights();
     setTimeout(() => {
         const tnoInput = document.getElementById('migInputTno');
         if (tnoInput && tnoInput.focus) tnoInput.focus();
     }, 60);
+}
+
+function updateMigrantFormEmptyHighlights() {
+    const form = document.getElementById('migrantEntryForm');
+    if (!form) return;
+    form.querySelectorAll('.filter-input').forEach(el => {
+        const val = String(el.value || '').trim();
+        el.classList.toggle('field-unfilled', !val);
+    });
 }
 
 function resetMigrantEntryFields() {
@@ -4013,6 +4023,7 @@ function resetMigrantEntryFields() {
         const el = document.getElementById(id);
         if (el) el.value = '';
     });
+    updateMigrantFormEmptyHighlights();
 }
 
 function closeMigrantFormSafely() {
@@ -4097,24 +4108,31 @@ function renderAllMigrantRecordsTable() {
         return;
     }
 
+    const isUnfilled = (v) => {
+        const s = String(v === null || v === undefined ? '' : v).trim();
+        return !s || s === '-' || s === 'ไม่ระบุ';
+    };
+
     const muted = (v) => {
         const safe = escapeHtml(v || '-');
-        return (!v || v === '-' || v === 'ไม่ระบุ') ? `<span style="opacity:0.55;">${safe}</span>` : safe;
+        return isUnfilled(v) ? `<span style="opacity:0.75;">${safe}</span>` : safe;
     };
+
+    const cellCls = (v) => isUnfilled(v) ? ' class="migrant-cell-unfilled"' : '';
 
     tbody.innerHTML = indexedRows.map(({ r, idx }) => `
         <tr>
             <td style="text-align:center;color:var(--text-muted);">${escapeHtml(r.seq || (idx + 1))}</td>
-            <td><strong>${muted(r.tno)}</strong></td>
-            <td><strong>${muted(r.hn)}</strong></td>
-            <td>${muted(r.name)}</td>
-            <td>${muted(r.date_rx)}</td>
-            <td>${muted(r.tb_site)}</td>
-            <td>${muted(r.outcome)}</td>
-            <td>${muted(r.ward)}</td>
-            <td>${muted(r.nation)}</td>
-            <td>${muted(r.sex)}</td>
-            <td>${muted(r.hiv)}</td>
+            <td${cellCls(r.tno)}><strong>${muted(r.tno)}</strong></td>
+            <td${cellCls(r.hn)}><strong>${muted(r.hn)}</strong></td>
+            <td${cellCls(r.name)}>${muted(r.name)}</td>
+            <td${cellCls(r.date_rx)}>${muted(r.date_rx)}</td>
+            <td${cellCls(r.tb_site)}>${muted(r.tb_site)}</td>
+            <td${cellCls(r.outcome)}>${muted(r.outcome)}</td>
+            <td${cellCls(r.ward)}>${muted(r.ward)}</td>
+            <td${cellCls(r.nation)}>${muted(r.nation)}</td>
+            <td${cellCls(r.sex)}>${muted(r.sex)}</td>
+            <td${cellCls(r.hiv)}>${muted(r.hiv)}</td>
             <td style="text-align:center;">
                 <button type="button" class="btn-edit-row" data-mig-edit-idx="${idx}">✏️ แก้ไข</button>
             </td>
@@ -4305,6 +4323,10 @@ function setupMigrantEntryFeature() {
 
     if (fmForm) {
         fmForm.addEventListener('submit', handleSaveMigrantRecord);
+        fmForm.querySelectorAll('.filter-input').forEach(el => {
+            el.addEventListener('input', updateMigrantFormEmptyHighlights);
+            el.addEventListener('change', updateMigrantFormEmptyHighlights);
+        });
     }
 
     // กด Escape เพื่อปิดหน้าต่าง Modal บนสุดอย่างปลอดภัย
