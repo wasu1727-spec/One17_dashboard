@@ -1410,16 +1410,16 @@ span.flatpickr-weekday {
    DASHBOARD SECTION GROUPS & VISUAL HIERARCHY
    ======================================================== */
 .dashboard-group {
-    margin-bottom: 32px;
+    margin-bottom: 38px;
 }
 
 .dashboard-group-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
     padding-bottom: 10px;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .dashboard-group-title {
@@ -1459,26 +1459,30 @@ span.flatpickr-weekday {
     color: var(--text-muted);
 }
 
-/* Grids for clean aesthetics */
+/* Spacious 2-column grids so charts, titles & legends never crowd or clip */
 .charts-grid-4 {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 18px;
-    margin-bottom: 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    margin-bottom: 22px;
 }
 
 .charts-grid-3 {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 18px;
-    margin-bottom: 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    margin-bottom: 22px;
+}
+
+.charts-grid-3 > .chart-card:nth-child(3):last-child {
+    grid-column: 1 / -1;
 }
 
 .charts-grid-2 {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 18px;
-    margin-bottom: 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    margin-bottom: 22px;
 }
 
 .chart-card-full {
@@ -1486,26 +1490,33 @@ span.flatpickr-weekday {
 }
 
 .chart-card {
+    min-width: 0;
+    padding: 20px;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
-    border: 1px solid rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.chart-card .card-header-toggle {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.chart-card .card-header-toggle h3 {
+    font-size: 15px;
+    line-height: 1.35;
 }
 
 .chart-card:hover {
     box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.35);
 }
 
-@media (max-width: 1280px) {
-    .charts-grid-4 {
-        grid-template-columns: repeat(2, 1fr);
-    }
-    .charts-grid-3 {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-@media (max-width: 768px) {
+@media (max-width: 960px) {
     .charts-grid-4, .charts-grid-3, .charts-grid-2 {
         grid-template-columns: 1fr;
+    }
+    .charts-grid-3 > .chart-card:nth-child(3):last-child {
+        grid-column: auto;
     }
     .dashboard-group-header {
         flex-direction: column;

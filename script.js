@@ -1169,60 +1169,81 @@ function updateOpdDetailChart() {
     }, { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.raw.toLocaleString()} คน (${total>0?((ctx.raw/total)*100).toFixed(1):0}%)` } } }, scales: { x: { grid: { display: false }, ticks: { color: '#e2e8f0', font: { size: 11 }, maxRotation: 30, minRotation: 0 } }, y: { grid: { color: 'rgba(51,65,85,0.35)' }, ticks: { color: '#94a3b8', callback: v => v.toLocaleString()+' คน' } } } });
 }
 
-// Bar chart for Group Age (GROUP_AGE_Y)
+// Bar chart for Group Age (GROUP_AGE_Y / AGE_Y grouped cleanly)
+const AGE_GROUP_ORDER = ['0_14', '15_24', '25_34', '35_44', '45_54', '55_64', '65_74', '75_PLUS', 'ไม่ระบุ'];
+const AGE_GROUP_LABELS = {
+    '0_14': '0–14 ปี',
+    '15_24': '15–24 ปี',
+    '25_34': '25–34 ปี',
+    '35_44': '35–44 ปี',
+    '45_54': '45–54 ปี',
+    '55_64': '55–64 ปี',
+    '65_74': '65–74 ปี',
+    '75_PLUS': '75 ปีขึ้นไป',
+    'ไม่ระบุ': 'ไม่ระบุ'
+};
+
+function normalizeAgeGroupKey(rawVal) {
+    const s = String(rawVal === null || rawVal === undefined ? '' : rawVal).trim();
+    if (!s || s === '-' || s.toLowerCase() === 'null' || s.toLowerCase() === 'undefined') return 'ไม่ระบุ';
+    const upper = s.toUpperCase();
+    if (upper === 'L_4' || upper === '0_4' || upper === '5_14' || upper === '0_14') return '0_14';
+    if (upper === '15_24') return '15_24';
+    if (upper === '25_34') return '25_34';
+    if (upper === '35_44') return '35_44';
+    if (upper === '45_54') return '45_54';
+    if (upper === '55_59' || upper === '60_64' || upper === '55_64') return '55_64';
+    if (upper === '65_74') return '65_74';
+    if (upper === '65_M' || upper === '75_PLUS' || upper === '75_M') return '75_PLUS';
+
+    const m = s.match(/^(\d{1,3})/);
+    if (m) {
+        const age = parseInt(m[1], 10);
+        if (!isNaN(age) && age >= 0 && age <= 130) {
+            if (age <= 14) return '0_14';
+            if (age <= 24) return '15_24';
+            if (age <= 34) return '25_34';
+            if (age <= 44) return '35_44';
+            if (age <= 54) return '45_54';
+            if (age <= 64) return '55_64';
+            if (age <= 74) return '65_74';
+            return '75_PLUS';
+        }
+    }
+    return s;
+}
+
 function updateGroupAgeChart() {
     const canvas = document.getElementById('groupAgeChart');
     if (!canvas) return;
 
-    const ageOrder = ['L_4', '5_14', '15_24', '25_34', '35_44', '45_54', '55_59', '60_64', '65_M'];
-    const ageLabelsMap = {
-        'L_4': '< 5 ปี',
-        '5_14': '5-14 ปี',
-        '15_24': '15-24 ปี',
-        '25_34': '25-34 ปี',
-        '35_44': '35-44 ปี',
-        '45_54': '45-54 ปี',
-        '55_59': '55-59 ปี',
-        '60_64': '60-64 ปี',
-        '65_M': '65 ปีขึ้นไป'
-    };
-
     const counts = {};
     filteredData.forEach(d => {
-        let val = (d.group_age_y || '').trim();
-        if (!val || val === '-' || val === 'null' || val === 'undefined') val = 'ไม่ระบุ';
-        counts[val] = (counts[val] || 0) + 1;
+        const key = normalizeAgeGroupKey(d.group_age_y);
+        counts[key] = (counts[key] || 0) + 1;
     });
 
     const total = filteredData.length;
-    const sortedKeys = Object.keys(counts).sort((a, b) => {
-        let idxA = ageOrder.indexOf(a);
-        let idxB = ageOrder.indexOf(b);
-        if (idxA === -1 && idxB === -1) return a.localeCompare(b);
-        if (idxA === -1) return 1;
-        if (idxB === -1) return -1;
-        return idxA - idxB;
+    const sortedKeys = AGE_GROUP_ORDER.filter(k => (counts[k] || 0) > 0);
+    Object.keys(counts).forEach(k => {
+        if (!sortedKeys.includes(k)) sortedKeys.push(k);
     });
 
     const agePalette = [
-        '#38bdf8', '#0ea5e9', '#0284c7', '#2563eb', 
-        '#4f46e5', '#6366f1', '#7c3aed', '#a855f7', '#ec4899', '#64748b'
+        '#38bdf8', '#0ea5e9', '#10b981', '#22c55e',
+        '#f59e0b', '#f97316', '#8b5cf6', '#ec4899', '#64748b'
     ];
 
-    const labels = sortedKeys.map(k => {
-        const displayName = ageLabelsMap[k] || k;
-        const pct = total > 0 ? ((counts[k] / total) * 100).toFixed(1) : 0;
-        return `${displayName} (${pct}%)`;
-    });
+    const labels = sortedKeys.map(k => AGE_GROUP_LABELS[k] || k);
 
     createOrUpdateChart('groupAgeChart', 'bar', {
         labels: labels,
         datasets: [{
             label: 'ผู้ป่วย (คน)',
             data: sortedKeys.map(k => counts[k]),
-            backgroundColor: sortedKeys.map((_, i) => agePalette[i % agePalette.length]),
+            backgroundColor: sortedKeys.map((k, i) => k === 'ไม่ระบุ' ? '#64748b' : agePalette[i % agePalette.length]),
             borderRadius: 6,
-            maxBarThickness: 45
+            maxBarThickness: 48
         }]
     }, {
         responsive: true,
@@ -1233,11 +1254,11 @@ function updateGroupAgeChart() {
                 callbacks: {
                     title: function(items) {
                         const k = sortedKeys[items[0].dataIndex];
-                        return (ageLabelsMap[k] || k) + (k !== (ageLabelsMap[k] || k) ? ` [${k}]` : '');
+                        return `ช่วงอายุ ${AGE_GROUP_LABELS[k] || k}`;
                     },
                     label: function(ctx) {
                         const count = ctx.raw || 0;
-                        const pct = total > 0 ? ((count / total) * 100).toFixed(2) : 0;
+                        const pct = total > 0 ? ((count / total) * 100).toFixed(1) : '0.0';
                         return ` จำนวน: ${count.toLocaleString()} คน (${pct}%)`;
                     }
                 }
@@ -1246,9 +1267,10 @@ function updateGroupAgeChart() {
         scales: {
             x: {
                 grid: { display: false },
-                ticks: { color: '#e2e8f0', font: { size: 10.5, weight: '500' }, maxRotation: 35, minRotation: 0 }
+                ticks: { color: '#e2e8f0', font: { size: 11, weight: '500' }, maxRotation: 25, minRotation: 0 }
             },
             y: {
+                beginAtZero: true,
                 grid: { color: 'rgba(51, 65, 85, 0.35)' },
                 ticks: { color: '#94a3b8', callback: v => v.toLocaleString() + ' คน' }
             }
@@ -1261,24 +1283,10 @@ function updateGroupAgeTable() {
     const tfoot = document.getElementById('groupAgeTableFoot');
     if (!tbody) return;
 
-    const ageOrder = ['L_4', '5_14', '15_24', '25_34', '35_44', '45_54', '55_59', '60_64', '65_M'];
-    const ageLabelsMap = {
-        'L_4': '< 5 ปี (0 - 4 ปี)',
-        '5_14': '5 - 14 ปี',
-        '15_24': '15 - 24 ปี',
-        '25_34': '25 - 34 ปี',
-        '35_44': '35 - 44 ปี',
-        '45_54': '45 - 54 ปี',
-        '55_59': '55 - 59 ปี',
-        '60_64': '60 - 64 ปี',
-        '65_M': '65 ปีขึ้นไป'
-    };
-
     const counts = {};
     filteredData.forEach(d => {
-        let val = (d.group_age_y || '').trim();
-        if (!val || val === '-' || val === 'null' || val === 'undefined') val = 'ไม่ระบุ';
-        counts[val] = (counts[val] || 0) + 1;
+        const key = normalizeAgeGroupKey(d.group_age_y);
+        counts[key] = (counts[key] || 0) + 1;
     });
 
     const total = filteredData.length;
@@ -1288,30 +1296,26 @@ function updateGroupAgeTable() {
         return;
     }
 
-    const sortedKeys = Object.keys(counts).sort((a, b) => {
-        let idxA = ageOrder.indexOf(a);
-        let idxB = ageOrder.indexOf(b);
-        if (idxA === -1 && idxB === -1) return a.localeCompare(b);
-        if (idxA === -1) return 1;
-        if (idxB === -1) return -1;
-        return idxA - idxB;
+    const sortedKeys = AGE_GROUP_ORDER.filter(k => (counts[k] || 0) > 0);
+    Object.keys(counts).forEach(k => {
+        if (!sortedKeys.includes(k)) sortedKeys.push(k);
     });
 
     const agePalette = [
-        '#38bdf8', '#0ea5e9', '#0284c7', '#2563eb', 
-        '#4f46e5', '#6366f1', '#7c3aed', '#a855f7', '#ec4899', '#64748b'
+        '#38bdf8', '#0ea5e9', '#10b981', '#22c55e',
+        '#f59e0b', '#f97316', '#8b5cf6', '#ec4899', '#64748b'
     ];
 
     let html = '';
     sortedKeys.forEach((key, idx) => {
         const count = counts[key];
-        const pct = total > 0 ? ((count / total) * 100).toFixed(2) : '0.00';
-        const displayName = ageLabelsMap[key] || key;
-        const color = agePalette[idx % agePalette.length];
+        const pct = total > 0 ? ((count / total) * 100).toFixed(1) : '0.0';
+        const displayName = AGE_GROUP_LABELS[key] || key;
+        const color = key === 'ไม่ระบุ' ? '#64748b' : agePalette[idx % agePalette.length];
 
         html += `<tr>
             <td style="text-align:center;color:var(--text-muted);font-weight:500;">${idx + 1}</td>
-            <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color};margin-right:7px;"></span><strong>${displayName}</strong> <span style="font-size:11px;opacity:0.65;">(${key})</span></td>
+            <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color};margin-right:7px;"></span><strong>${displayName}</strong></td>
             <td style="text-align:right;font-weight:600;">${count.toLocaleString()}</td>
             <td style="text-align:right;font-weight:600;color:${color};">${pct}%</td>
         </tr>`;
