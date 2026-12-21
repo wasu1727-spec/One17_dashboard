@@ -549,6 +549,36 @@
                     </div>
 
                 </div>
+
+                <!-- 12. BMI Interpretation Chart (extracted from ADDR) -->
+                <div class="card chart-card" style="margin-top: 16px;">
+                    <div class="card-header-toggle">
+                        <div>
+                            <h3>⚖️ การแปลผล BMI (เกณฑ์คนไทย / WHO Asia-Pacific)</h3>
+                            <div id="bmiSummaryNote" style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">กำลังประมวลผลข้อมูล BMI...</div>
+                        </div>
+                        <div class="chart-view-toggle">
+                            <button type="button" id="btnShowBmiChart" class="view-toggle-btn active">📊 กราฟ</button>
+                            <button type="button" id="btnShowBmiTable" class="view-toggle-btn">📋 ตาราง</button>
+                        </div>
+                    </div>
+                    <div id="bmiChartContainer" class="chart-container" style="height: 260px;">
+                        <canvas id="bmiChart"></canvas>
+                    </div>
+                    <div id="bmiTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 280px;">
+                        <table class="opd-summary-table">
+                            <thead><tr>
+                                <th style="width:50px;text-align:center;">ลำดับ</th>
+                                <th>กลุ่มแปลผล BMI</th>
+                                <th style="text-align:right;">คน</th>
+                                <th style="text-align:right;">(%) จากที่มี BMI</th>
+                                <th style="text-align:right;">(%) จากทั้งหมด</th>
+                            </tr></thead>
+                            <tbody id="bmiTableBody"></tbody>
+                            <tfoot id="bmiTableFoot"></tfoot>
+                        </table>
+                    </div>
+                </div>
             </section>
             </div><!-- /#mainDashboardView -->
 
@@ -1039,6 +1069,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=72"></script>
+    <script src="script.js?v=75"></script>
 </body>
 </html>

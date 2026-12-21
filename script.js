@@ -149,6 +149,26 @@ function getOpdGroup(opdStr) {
     return 'UNK';
 }
 
+// Extract BMI value from ADDR string (e.g. "IPD แยกโรค,BMI18.3 ,426/39" -> 18.3)
+function extractBmiFromAddr(rawAddr) {
+    if (!rawAddr || typeof rawAddr !== 'string') return null;
+    const match = rawAddr.match(/\bBMI\s*[:=]?\s*(\d{1,2}(?:\.\d{1,2})?)/i);
+    if (!match) return null;
+    const val = parseFloat(match[1]);
+    if (isNaN(val) || val < 10 || val > 70) return null;
+    return val;
+}
+
+// Interpret BMI using Thai / WHO Asia-Pacific criteria
+function interpretBmiThai(bmi) {
+    if (bmi === null || bmi === undefined || isNaN(bmi)) return 'ไม่ระบุ BMI';
+    if (bmi < 18.5) return 'ผอม (<18.5)';
+    if (bmi < 23.0) return 'ปกติ (18.5–22.9)';
+    if (bmi < 25.0) return 'ท้วม (23.0–24.9)';
+    if (bmi < 30.0) return 'อ้วนระดับ 1 (25.0–29.9)';
+    return 'อ้วนระดับ 2 (≥30.0)';
+}
+
 // Utility function to format dates to YYYY-MM-DD
 function formatDateValue(val) {
     const out = formatDateValueRaw(val);
@@ -248,6 +268,8 @@ window.parseGoogleSheetJSONP = function(response) {
 
             let fullAddr = addrParts.length > 0 ? addrParts.join(' ') : '-';
             let opd = extractOpdFromAddr(addr);
+            let bmi = extractBmiFromAddr(addr);
+            let bmi_group = interpretBmiThai(bmi);
             let nation = getVal(row, 'NATION') || getVal(row, 'DT07_PEOPLE_TYPE') || getVal(row, 'Nationality') || '-';
             let risk_group = getVal(row, 'RISK_GROUP') || getVal(row, 'Risk Group') || '-';
             let risk_type = getVal(row, 'RISK_TYPE') || getVal(row, 'Risk Type') || '-';
@@ -271,6 +293,8 @@ window.parseGoogleSheetJSONP = function(response) {
                 addr: fullAddr,
                 rawAddr: addr,
                 opd: opd,
+                bmi: bmi,
+                bmi_group: bmi_group,
                 amp: ampArea,
                 ampRaw: ampRaw,
                 nation: nation,
@@ -368,6 +392,7 @@ function initializeDashboard() {
         setupToggle('btnShowRegisChart', 'btnShowRegisTable', 'regisTypeChartContainer', 'regisTypeTableContainer', () => updateCharts());
         setupToggle('btnShowClassifyChart', 'btnShowClassifyTable', 'classifyChartContainer', 'classifyTableContainer', () => updateCharts());
         setupToggle('btnShowOccChart', 'btnShowOccTable', 'occNameChartContainer', 'occNameTableContainer', () => updateCharts());
+        setupToggle('btnShowBmiChart', 'btnShowBmiTable', 'bmiChartContainer', 'bmiTableContainer', updateBmiChart);
         setupToggle('btnShowGroupAgeChart', 'btnShowGroupAgeTable', 'groupAgeChartContainer', 'groupAgeTableContainer', updateGroupAgeChart);
     } catch (err) {
         showError("เกิดข้อผิดพลาดในการเตรียมแดชบอร์ด (initializeDashboard): " + err.message);
@@ -656,6 +681,8 @@ function updateDashboard() {
         updateCategoryTable('regis_type', 'regisTypeTableBody', 'regisTypeTableFoot');
         updateCategoryTable('classify', 'classifyTableBody', 'classifyTableFoot');
         updateCategoryTable('afb_result', 'occNameTableBody', 'occNameTableFoot');
+        updateBmiChart();
+        updateBmiTable();
     } catch (err) {
         console.error("Chart Error:", err);
     }
@@ -1603,6 +1630,158 @@ function updateCharts() {
     ]);
 }
 
+const BMI_CATEGORIES = [
+    { key: 'ผอม (<18.5)', color: '#3b82f6' },
+    { key: 'ปกติ (18.5–22.9)', color: '#10b981' },
+    { key: 'ท้วม (23.0–24.9)', color: '#f59e0b' },
+    { key: 'อ้วนระดับ 1 (25.0–29.9)', color: '#f97316' },
+    { key: 'อ้วนระดับ 2 (≥30.0)', color: '#ef4444' }
+];
+
+function computeBmiCounts() {
+    const counts = {};
+    BMI_CATEGORIES.forEach(c => { counts[c.key] = 0; });
+    let recorded = 0;
+    let missing = 0;
+    let sumBmi = 0;
+
+    filteredData.forEach(d => {
+        const val = (d.bmi !== undefined && d.bmi !== null && !isNaN(d.bmi)) ? d.bmi : extractBmiFromAddr(d.rawAddr || d.addr);
+        if (val === null) {
+            missing++;
+            return;
+        }
+        const grp = interpretBmiThai(val);
+        counts[grp] = (counts[grp] || 0) + 1;
+        recorded++;
+        sumBmi += val;
+    });
+
+    const avgBmi = recorded > 0 ? (sumBmi / recorded).toFixed(1) : '-';
+    return { counts, recorded, missing, total: filteredData.length, avgBmi };
+}
+
+function updateBmiChart() {
+    const canvas = document.getElementById('bmiChart');
+    if (!canvas) return;
+    const summaryEl = document.getElementById('bmiSummaryNote');
+    const { counts, recorded, missing, total, avgBmi } = computeBmiCounts();
+
+    if (summaryEl) {
+        summaryEl.innerHTML = recorded > 0
+            ? `บันทึก BMI แล้ว <strong>${recorded.toLocaleString()}</strong> / ${total.toLocaleString()} ราย • ค่าเฉลี่ย <strong>${avgBmi}</strong> • <span style="color:#fbbf24;">ไม่ระบุ BMI: ${missing.toLocaleString()} ราย</span>`
+            : `ยังไม่มีข้อมูล BMI (ไม่ระบุ ${missing.toLocaleString()} / ${total.toLocaleString()} ราย)`;
+    }
+
+    if (charts['bmiChart']) {
+        charts['bmiChart'].destroy();
+        delete charts['bmiChart'];
+    }
+
+    const labels = BMI_CATEGORIES.map(c => c.key);
+    const dataVals = BMI_CATEGORIES.map(c => counts[c.key] || 0);
+    const colors = BMI_CATEGORIES.map(c => c.color);
+    const isLight = document.body.classList.contains('theme-migrant');
+
+    const ctx = canvas.getContext('2d');
+    charts['bmiChart'] = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'จำนวนผู้ป่วย (คน)',
+                data: dataVals,
+                backgroundColor: colors,
+                borderRadius: 6,
+                maxBarThickness: 56
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: (context) => {
+                            const v = context.raw || 0;
+                            const pctRecorded = recorded > 0 ? ((v / recorded) * 100).toFixed(1) : '0.0';
+                            return ` ${v.toLocaleString()} คน (${pctRecorded}% ของผู้มีผล BMI)`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: {
+                        color: isLight ? '#3b1824' : '#c8e4d8',
+                        font: { size: 11.5, weight: '500' }
+                    },
+                    grid: { display: false }
+                },
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        stepSize: 1,
+                        precision: 0,
+                        color: isLight ? '#5c2d3e' : '#9ec5b5',
+                        callback: v => Number.isInteger(v) ? v + ' คน' : ''
+                    },
+                    grid: {
+                        color: isLight ? 'rgba(139,71,95,0.12)' : 'rgba(158,197,181,0.12)'
+                    }
+                }
+            }
+        }
+    });
+}
+
+function updateBmiTable() {
+    const tbody = document.getElementById('bmiTableBody');
+    const tfoot = document.getElementById('bmiTableFoot');
+    if (!tbody) return;
+
+    const { counts, recorded, missing, total } = computeBmiCounts();
+    if (total === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;">ไม่พบข้อมูล</td></tr>';
+        if (tfoot) tfoot.innerHTML = '';
+        return;
+    }
+
+    let html = BMI_CATEGORIES.map((c, idx) => {
+        const cnt = counts[c.key] || 0;
+        const pctRec = recorded > 0 ? ((cnt / recorded) * 100).toFixed(1) : '0.0';
+        const pctAll = total > 0 ? ((cnt / total) * 100).toFixed(1) : '0.0';
+        return `<tr>
+            <td style="text-align:center;color:var(--text-muted);font-weight:500;">${idx + 1}</td>
+            <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c.color};margin-right:7px;"></span><strong>${c.key}</strong></td>
+            <td style="text-align:right;font-weight:600;">${cnt.toLocaleString()}</td>
+            <td style="text-align:right;font-weight:600;color:${c.color};">${pctRec}%</td>
+            <td style="text-align:right;color:var(--text-muted);">${pctAll}%</td>
+        </tr>`;
+    }).join('');
+
+    const missingPct = total > 0 ? ((missing / total) * 100).toFixed(1) : '0.0';
+    html += `<tr style="opacity:0.8;">
+        <td style="text-align:center;color:var(--text-muted);">-</td>
+        <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#64748b;margin-right:7px;"></span><strong>ไม่ระบุ BMI</strong></td>
+        <td style="text-align:right;font-weight:600;">${missing.toLocaleString()}</td>
+        <td style="text-align:right;color:var(--text-muted);">-</td>
+        <td style="text-align:right;color:#fbbf24;font-weight:600;">${missingPct}%</td>
+    </tr>`;
+
+    tbody.innerHTML = html;
+    if (tfoot) {
+        tfoot.innerHTML = `<tr>
+            <td style="text-align:center;"><strong>รวม</strong></td>
+            <td><strong>บันทึก BMI แล้ว ${recorded.toLocaleString()} ราย (ไม่ระบุ ${missing.toLocaleString()} ราย)</strong></td>
+            <td style="text-align:right;font-weight:700;">${total.toLocaleString()} คน</td>
+            <td style="text-align:right;font-weight:700;color:#10b981;">100.0%</td>
+            <td style="text-align:right;font-weight:700;color:#3b82f6;">100.0%</td>
+        </tr>`;
+    }
+}
+
 // ==========================================
 // RX_RESULT BREAKDOWN (OPD / IPD & Sub-Department)
 // ==========================================
@@ -2476,6 +2655,8 @@ async function handleExcelFile(file) {
                     addr: fullAddr,
                     rawAddr: addr,
                     opd: opd,
+                    bmi: extractBmiFromAddr(addr),
+                    bmi_group: interpretBmiThai(extractBmiFromAddr(addr)),
                     amp: ampArea,
                     ampRaw: ampRaw,
                     nation: nation,
@@ -3062,7 +3243,7 @@ window.parseSharedConfigJSONP = function(response) {
                 try {
                     localStorage.setItem('clinic_google_webapp_url', v);
                 } catch (err) {}
-                const urlInput = document.getElementById('webAppUrlInput');
+                const urlInput = document.getElementById('inputWebAppUrl');
                 if (urlInput && !urlInput.value.trim()) urlInput.value = v;
                 if (typeof updateMigrantAllSheetStatusBadge === 'function') updateMigrantAllSheetStatusBadge();
                 break;
