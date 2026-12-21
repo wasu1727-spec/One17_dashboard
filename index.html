@@ -150,28 +150,28 @@
             <section class="dashboard-group">
                 <div class="dashboard-group-header">
                     <div class="dashboard-group-title">
-                        <span class="group-icon">🏥</span>
+                        <span class="group-icon">👥</span>
                         <span>ข้อมูลประชากรและการเข้ารับบริการ (Demographics & Service Overview)</span>
                     </div>
-                    <div class="dashboard-group-subtitle">สัดส่วนผู้ป่วยนอก/ใน, เขตพื้นที่, สัญชาติ และการจำแนกโรค</div>
+                    <div class="dashboard-group-subtitle">สัดส่วนผู้ป่วยนอก/ใน, เขตพื้นที่, สัญชาติ, กลุ่มอายุ และแผนกที่รับบริการ</div>
                 </div>
 
-                <!-- Row 1: 4 Donut Charts (Clean Proportional Metrics) -->
+                <!-- 2x2 Grid: 4 Core Demographic & Service Charts -->
                 <div class="charts-grid-4">
 
                     <!-- 1. OPD/IPD SUMMARY -->
                     <div class="card chart-card">
                         <div class="card-header-toggle">
-                            <h3>🍩 สัดส่วน OPD / IPD</h3>
+                            <h3>🏥 สัดส่วน OPD / IPD</h3>
                             <div class="chart-view-toggle">
-                                <button type="button" id="btnShowOpdChart" class="view-toggle-btn active">🍩 กราฟ</button>
+                                <button type="button" id="btnShowOpdChart" class="view-toggle-btn active">📊 กราฟ</button>
                                 <button type="button" id="btnShowOpdTable" class="view-toggle-btn">📋 ตาราง</button>
                             </div>
                         </div>
-                        <div id="opdSummaryChartContainer" class="chart-container" style="height: 240px;">
+                        <div id="opdSummaryChartContainer" class="chart-container" style="height: 250px;">
                             <canvas id="opdSummaryChart"></canvas>
                         </div>
-                        <div id="opdSummaryTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 240px;">
+                        <div id="opdSummaryTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
                             <table class="opd-summary-table">
                                 <thead><tr>
                                     <th>กลุ่ม</th>
@@ -187,16 +187,16 @@
                     <!-- 2. AMPUR PATIENT -->
                     <div class="card chart-card">
                         <div class="card-header-toggle">
-                            <h3>📍 เขตพื้นที่ผู้ป่วย</h3>
+                            <h3>📍 เขตพื้นที่ผู้ป่วย (อำเภอ)</h3>
                             <div class="chart-view-toggle">
-                                <button type="button" id="btnShowAmpurChart" class="view-toggle-btn active">🍩 กราฟ</button>
+                                <button type="button" id="btnShowAmpurChart" class="view-toggle-btn active">📊 กราฟ</button>
                                 <button type="button" id="btnShowAmpurTable" class="view-toggle-btn">📋 ตาราง</button>
                             </div>
                         </div>
-                        <div id="ampurChartContainer" class="chart-container" style="height: 240px;">
+                        <div id="ampurChartContainer" class="chart-container" style="height: 250px;">
                             <canvas id="ampurChart"></canvas>
                         </div>
-                        <div id="ampurTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 240px;">
+                        <div id="ampurTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
                             <table class="opd-summary-table">
                                 <thead><tr>
                                     <th style="width:50px;text-align:center;">ลำดับ</th>
@@ -213,16 +213,16 @@
                     <!-- 3. NATIONALITY -->
                     <div class="card chart-card">
                         <div class="card-header-toggle">
-                            <h3>🌏 สัญชาติผู้ป่วย</h3>
+                            <h3>🌏 สัญชาติผู้ป่วย (NATION)</h3>
                             <div class="chart-view-toggle">
-                                <button type="button" id="btnShowNationChart" class="view-toggle-btn active">🍩 กราฟ</button>
+                                <button type="button" id="btnShowNationChart" class="view-toggle-btn active">📊 กราฟ</button>
                                 <button type="button" id="btnShowNationTable" class="view-toggle-btn">📋 ตาราง</button>
                             </div>
                         </div>
-                        <div id="nationChartContainer" class="chart-container" style="height: 240px;">
+                        <div id="nationChartContainer" class="chart-container" style="height: 250px;">
                             <canvas id="nationChart"></canvas>
                         </div>
-                        <div id="nationTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 240px;">
+                        <div id="nationTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
                             <table class="opd-summary-table">
                                 <thead><tr>
                                     <th style="width:50px;text-align:center;">ลำดับ</th>
@@ -236,76 +236,19 @@
                         </div>
                     </div>
 
-                    <!-- 4. CLASSIFY -->
+                    <!-- 4. AGE GROUP -->
                     <div class="card chart-card">
                         <div class="card-header-toggle">
-                            <h3>🫁 การจำแนกประเภทวัณโรค</h3>
-                            <div class="chart-view-toggle">
-                                <button type="button" id="btnShowClassifyChart" class="view-toggle-btn active">🍩 กราฟ</button>
-                                <button type="button" id="btnShowClassifyTable" class="view-toggle-btn">📋 ตาราง</button>
-                            </div>
-                        </div>
-                        <div id="classifyChartContainer" class="chart-container" style="height: 240px;">
-                            <canvas id="classifyChart"></canvas>
-                        </div>
-                        <div id="classifyTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 240px;">
-                            <table class="opd-summary-table">
-                                <thead><tr>
-                                    <th style="width:50px;text-align:center;">ลำดับ</th>
-                                    <th>ประเภทวัณโรค</th>
-                                    <th style="text-align:right;">คน</th>
-                                    <th style="text-align:right;">(%)</th>
-                                </tr></thead>
-                                <tbody id="classifyTableBody"></tbody>
-                                <tfoot id="classifyTableFoot"></tfoot>
-                            </table>
-                        </div>
-                    </div>
-
-                </div>
-
-                <!-- Row 2: 2 Column Grid for Department Detail & Age Group Distribution -->
-                <div class="charts-grid-2">
-
-                    <!-- OPD Detail Chart -->
-                    <div class="card chart-card">
-                        <div class="card-header-toggle">
-                            <h3>🏥 รายละเอียดแผนก OPD / IPD (Top 8)</h3>
-                            <div class="chart-view-toggle">
-                                <button type="button" id="btnShowOpdDetailChart" class="view-toggle-btn active">📊 กราฟแท่ง</button>
-                                <button type="button" id="btnShowOpdDetailTable" class="view-toggle-btn">📋 ตารางสรุป</button>
-                            </div>
-                        </div>
-                        <div id="opdDetailChartContainer" class="chart-container" style="height: 270px;">
-                            <canvas id="opdDetailChart"></canvas>
-                        </div>
-                        <div id="opdDetailTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 270px;">
-                            <table class="opd-summary-table">
-                                <thead><tr>
-                                    <th style="width:60px;text-align:center;">ลำดับ</th>
-                                    <th>ชื่อแผนก OPD / IPD</th>
-                                    <th style="text-align:right;">ผู้ป่วย (คน)</th>
-                                    <th style="text-align:right;">(%)</th>
-                                </tr></thead>
-                                <tbody id="opdDetailTableBody"></tbody>
-                                <tfoot id="opdDetailTableFoot"></tfoot>
-                            </table>
-                        </div>
-                    </div>
-
-                    <!-- GROUP_AGE_Y Chart -->
-                    <div class="card chart-card">
-                        <div class="card-header-toggle">
-                            <h3>👥 การกระจายตัวตามกลุ่มอายุ (GROUP_AGE_Y)</h3>
+                            <h3>👥 กลุ่มอายุผู้ป่วย (AGE_Y)</h3>
                             <div class="chart-view-toggle">
                                 <button type="button" id="btnShowGroupAgeChart" class="view-toggle-btn active">📊 กราฟแท่ง</button>
                                 <button type="button" id="btnShowGroupAgeTable" class="view-toggle-btn">📋 ตารางสรุป</button>
                             </div>
                         </div>
-                        <div id="groupAgeChartContainer" class="chart-container" style="height: 270px;">
+                        <div id="groupAgeChartContainer" class="chart-container" style="height: 250px;">
                             <canvas id="groupAgeChart"></canvas>
                         </div>
-                        <div id="groupAgeTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 270px;">
+                        <div id="groupAgeTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
                             <table class="opd-summary-table">
                                 <thead><tr>
                                     <th style="width:60px;text-align:center;">ลำดับ</th>
@@ -320,65 +263,92 @@
                     </div>
 
                 </div>
+
+                <!-- 5. OPD Detail Chart (Full Width) -->
+                <div class="card chart-card chart-card-full">
+                    <div class="card-header-toggle">
+                        <h3>🏥 รายละเอียดแผนก OPD / IPD (Top 8)</h3>
+                        <div class="chart-view-toggle">
+                            <button type="button" id="btnShowOpdDetailChart" class="view-toggle-btn active">📊 กราฟแท่ง</button>
+                            <button type="button" id="btnShowOpdDetailTable" class="view-toggle-btn">📋 ตารางสรุป</button>
+                        </div>
+                    </div>
+                    <div id="opdDetailChartContainer" class="chart-container" style="height: 270px;">
+                        <canvas id="opdDetailChart"></canvas>
+                    </div>
+                    <div id="opdDetailTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 270px;">
+                        <table class="opd-summary-table">
+                            <thead><tr>
+                                <th style="width:60px;text-align:center;">ลำดับ</th>
+                                <th>ชื่อแผนก OPD / IPD</th>
+                                <th style="text-align:right;">ผู้ป่วย (คน)</th>
+                                <th style="text-align:right;">(%)</th>
+                            </tr></thead>
+                            <tbody id="opdDetailTableBody"></tbody>
+                            <tfoot id="opdDetailTableFoot"></tfoot>
+                        </table>
+                    </div>
+                </div>
             </section>
 
             <!-- ========================================================
-                 SECTION 2: ผลตรวจทางห้องปฏิบัติการ & ผลการรักษา
+                 SECTION 2: ข้อมูลทางคลินิก ผลตรวจทางห้องปฏิบัติการ & ผลการรักษา
                  ======================================================== -->
             <section class="dashboard-group">
                 <div class="dashboard-group-header">
                     <div class="dashboard-group-title group-orange">
                         <span class="group-icon">🔬</span>
-                        <span>ผลตรวจทางห้องปฏิบัติการ & ผลการรักษา (Clinical Lab & Outcomes)</span>
+                        <span>ข้อมูลทางคลินิก ผลตรวจทางห้องปฏิบัติการ & ผลการรักษา (Clinical Lab & Outcomes)</span>
                     </div>
-                    <div class="dashboard-group-subtitle">ผลตรวจทางแล็บ, การคัดกรองการติดเชื้อร่วม และความสำเร็จในการรักษา</div>
+                    <div class="dashboard-group-subtitle">ตำแหน่งวัณโรค, ผลสรุป B+/B-, ผลเสมหะ AFB, ผลตรวจ HIV และผลการรักษา</div>
                 </div>
 
-                <div class="charts-grid-3">
+                <!-- 2x2 Grid: 4 Clinical & Lab Charts -->
+                <div class="charts-grid-4">
 
-                    <!-- 5. B24_RESULT -->
+                    <!-- 6. CLASSIFY -->
                     <div class="card chart-card">
                         <div class="card-header-toggle">
-                            <h3>🩸 ผลตรวจ B24 / HIV</h3>
+                            <h3>🫁 ตำแหน่งวัณโรค (CLASSIFY)</h3>
                             <div class="chart-view-toggle">
-                                <button type="button" id="btnShowB24Chart" class="view-toggle-btn active">🍩 กราฟ</button>
-                                <button type="button" id="btnShowB24Table" class="view-toggle-btn">📋 ตาราง</button>
+                                <button type="button" id="btnShowClassifyChart" class="view-toggle-btn active">📊 กราฟ</button>
+                                <button type="button" id="btnShowClassifyTable" class="view-toggle-btn">📋 ตาราง</button>
                             </div>
                         </div>
-                        <div id="b24ResultChartContainer" class="chart-container" style="height: 260px;">
-                            <canvas id="b24ResultChart"></canvas>
+                        <div id="classifyChartContainer" class="chart-container" style="height: 250px;">
+                            <canvas id="classifyChart"></canvas>
                         </div>
-                        <div id="b24ResultTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 260px;">
+                        <div id="classifyTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
                             <table class="opd-summary-table">
                                 <thead><tr>
                                     <th style="width:50px;text-align:center;">ลำดับ</th>
-                                    <th>ผลตรวจ B24/HIV</th>
-                                    <th style="text-align:right;">ผู้ป่วย (คน)</th>
+                                    <th>ตำแหน่งวัณโรค</th>
+                                    <th style="text-align:right;">คน</th>
                                     <th style="text-align:right;">(%)</th>
                                 </tr></thead>
-                                <tbody id="b24ResultTableBody"></tbody>
-                                <tfoot id="b24ResultTableFoot"></tfoot>
+                                <tbody id="classifyTableBody"></tbody>
+                                <tfoot id="classifyTableFoot"></tfoot>
                             </table>
                         </div>
                     </div>
 
-                    <!-- 6. SUMMARY LAB -->
+                    <!-- 7. SUMMARY (B+ / B-) -->
                     <div class="card chart-card">
                         <div class="card-header-toggle">
-                            <h3>🔬 ผลสรุปแล็ป (TB_site)</h3>
+                            <h3>🧪 ผลสรุปทางห้องปฏิบัติการ B+ / B- (SUMMARY)</h3>
                             <div class="chart-view-toggle">
-                                <button type="button" id="btnShowSummaryChart" class="view-toggle-btn active">🍩 กราฟ</button>
+                                <button type="button" id="btnShowSummaryChart" class="view-toggle-btn active">📊 กราฟ</button>
                                 <button type="button" id="btnShowSummaryTable" class="view-toggle-btn">📋 ตาราง</button>
                             </div>
                         </div>
-                        <div id="summaryChartContainer" class="chart-container" style="height: 260px;">
+                        <div id="summaryChartContainer" class="chart-container" style="height: 250px;">
                             <canvas id="summaryChart"></canvas>
                         </div>
-                        <div id="summaryTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 260px;">
+                        <div id="summaryTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
                             <table class="opd-summary-table">
                                 <thead><tr>
                                     <th style="width:50px;text-align:center;">ลำดับ</th>
-                                    <th>ผลสรุปแล็ป (TB_site)</th>
+                                    <th>ผลตรวจ B+ / B-</th>
                                     <th style="text-align:right;">ผู้ป่วย (คน)</th>
                                     <th style="text-align:right;">(%)</th>
                                 </tr></thead>
@@ -388,66 +358,145 @@
                         </div>
                     </div>
 
-                    <!-- 7. RX_RESULT -->
+                    <!-- 8. AFB_RESULT -->
                     <div class="card chart-card">
                         <div class="card-header-toggle">
-                            <h3>📊 ผลการรักษา (RX_RESULT)</h3>
+                            <h3>🔬 ผลตรวจเสมหะ (AFB_RESULT)</h3>
                             <div class="chart-view-toggle">
-                                <button type="button" id="btnShowRxChart" class="view-toggle-btn active">📊 กราฟแท่ง</button>
-                                <button type="button" id="btnShowRxTable" class="view-toggle-btn">📋 ตารางสรุป</button>
+                                <button type="button" id="btnShowOccChart" class="view-toggle-btn active">📊 กราฟ</button>
+                                <button type="button" id="btnShowOccTable" class="view-toggle-btn">📋 ตาราง</button>
                             </div>
                         </div>
-                        <div class="rx-filter-toolbar">
-                            <span class="rx-filter-label">มุมมอง:</span>
-                            <div class="rx-mode-chips">
-                                <button type="button" class="rx-chip active" data-rx-mode="group">แยก OPD / IPD</button>
-                                <button type="button" class="rx-chip" data-rx-mode="total">รวมทั้งหมด</button>
-                            </div>
-                            <select id="rxDeptSelect" class="rx-dept-select" title="เลือกดูเฉพาะแผนกย่อย OPD / IPD">
-                                <option value="all">ทุกแผนก (ทั้งหมด)</option>
-                            </select>
+                        <div id="occNameChartContainer" class="chart-container" style="height: 250px;">
+                            <canvas id="occNameChart"></canvas>
                         </div>
-                        <div id="rxResultChartContainer" class="chart-container" style="height: 250px;">
-                            <canvas id="rxResultChart"></canvas>
-                        </div>
-                        <div id="rxResultTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
+                        <div id="occNameTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
                             <table class="opd-summary-table">
-                                <thead id="rxResultTableHead"><tr>
-                                    <th style="width:45px;text-align:center;">#</th>
-                                    <th>ผลการรักษา</th>
-                                    <th style="text-align:right; color:#10b981;">OPD</th>
-                                    <th style="text-align:right; color:#f59e0b;">IPD</th>
-                                    <th style="text-align:right; color:#94a3b8;">ไม่ระบุ</th>
-                                    <th style="text-align:right;">รวม</th>
+                                <thead><tr>
+                                    <th style="width:50px;text-align:center;">ลำดับ</th>
+                                    <th>ผลตรวจ AFB_RESULT</th>
+                                    <th style="text-align:right;">คน</th>
                                     <th style="text-align:right;">(%)</th>
                                 </tr></thead>
-                                <tbody id="rxResultTableBody"></tbody>
-                                <tfoot id="rxResultTableFoot"></tfoot>
+                                <tbody id="occNameTableBody"></tbody>
+                                <tfoot id="occNameTableFoot"></tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 9. B24_RESULT -->
+                    <div class="card chart-card">
+                        <div class="card-header-toggle">
+                            <h3>🩸 ผลตรวจ HIV / B24 (B24_RESULT)</h3>
+                            <div class="chart-view-toggle">
+                                <button type="button" id="btnShowB24Chart" class="view-toggle-btn active">📊 กราฟ</button>
+                                <button type="button" id="btnShowB24Table" class="view-toggle-btn">📋 ตาราง</button>
+                            </div>
+                        </div>
+                        <div id="b24ResultChartContainer" class="chart-container" style="height: 250px;">
+                            <canvas id="b24ResultChart"></canvas>
+                        </div>
+                        <div id="b24ResultTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 250px;">
+                            <table class="opd-summary-table">
+                                <thead><tr>
+                                    <th style="width:50px;text-align:center;">ลำดับ</th>
+                                    <th>ผลตรวจ B24 / HIV</th>
+                                    <th style="text-align:right;">ผู้ป่วย (คน)</th>
+                                    <th style="text-align:right;">(%)</th>
+                                </tr></thead>
+                                <tbody id="b24ResultTableBody"></tbody>
+                                <tfoot id="b24ResultTableFoot"></tfoot>
                             </table>
                         </div>
                     </div>
 
                 </div>
+
+                <!-- 10. RX_RESULT (Full Width) -->
+                <div class="card chart-card chart-card-full">
+                    <div class="card-header-toggle">
+                        <h3>📊 ผลการรักษา (RX_RESULT)</h3>
+                        <div class="chart-view-toggle">
+                            <button type="button" id="btnShowRxChart" class="view-toggle-btn active">📊 กราฟแท่ง</button>
+                            <button type="button" id="btnShowRxTable" class="view-toggle-btn">📋 ตารางสรุป</button>
+                        </div>
+                    </div>
+                    <div class="rx-filter-toolbar">
+                        <span class="rx-filter-label">มุมมอง:</span>
+                        <div class="rx-mode-chips">
+                            <button type="button" class="rx-chip active" data-rx-mode="group">แยก OPD / IPD</button>
+                            <button type="button" class="rx-chip" data-rx-mode="total">รวมทั้งหมด</button>
+                        </div>
+                        <select id="rxDeptSelect" class="rx-dept-select" title="เลือกดูเฉพาะแผนกย่อย OPD / IPD">
+                            <option value="all">ทุกแผนก (ทั้งหมด)</option>
+                        </select>
+                    </div>
+                    <div id="rxResultChartContainer" class="chart-container" style="height: 260px;">
+                        <canvas id="rxResultChart"></canvas>
+                    </div>
+                    <div id="rxResultTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 260px;">
+                        <table class="opd-summary-table">
+                            <thead id="rxResultTableHead"><tr>
+                                <th style="width:45px;text-align:center;">#</th>
+                                <th>ผลการรักษา</th>
+                                <th style="text-align:right; color:#10b981;">OPD</th>
+                                <th style="text-align:right; color:#f59e0b;">IPD</th>
+                                <th style="text-align:right; color:#94a3b8;">ไม่ระบุ</th>
+                                <th style="text-align:right;">รวม</th>
+                                <th style="text-align:right;">(%)</th>
+                            </tr></thead>
+                            <tbody id="rxResultTableBody"></tbody>
+                            <tfoot id="rxResultTableFoot"></tfoot>
+                        </table>
+                    </div>
+                </div>
             </section>
 
             <!-- ========================================================
-                 SECTION 3: ปัจจัยเสี่ยง & ข้อมูลเชิงสังคม
+                 SECTION 3: การขึ้นทะเบียน ปัจจัยเสี่ยง & ภาวะโภชนาการ (BMI)
                  ======================================================== -->
             <section class="dashboard-group">
                 <div class="dashboard-group-header">
                     <div class="dashboard-group-title group-purple">
                         <span class="group-icon">⚠️</span>
-                        <span>ปัจจัยเสี่ยง & ข้อมูลเชิงสังคม (Risk Factors & Patient Profiles)</span>
+                        <span>การขึ้นทะเบียน ปัจจัยเสี่ยง & ภาวะโภชนาการ (Registration, Risk Factors & BMI)</span>
                     </div>
-                    <div class="dashboard-group-subtitle">กลุ่มเสี่ยง, ปัจจัยความเสี่ยง, ประเภทการขึ้นทะเบียน และผลตรวจเสมหะ (AFB_RESULT)</div>
+                    <div class="dashboard-group-subtitle">ประเภทการขึ้นทะเบียน, กลุ่มเสี่ยง, รายละเอียดความเสี่ยง และการแปลผล BMI</div>
                 </div>
 
+                <!-- 2x2 Grid: Registration, Risk Factors & BMI -->
                 <div class="charts-grid-4">
 
-                    <!-- 8. RISK GROUP -->
+                    <!-- 11. REGIS_TYPE -->
                     <div class="card chart-card">
                         <div class="card-header-toggle">
-                            <h3>⚠️ กลุ่มเสี่ยงหลัก</h3>
+                            <h3>📋 ประเภทการขึ้นทะเบียน (REGIS_TYPE)</h3>
+                            <div class="chart-view-toggle">
+                                <button type="button" id="btnShowRegisChart" class="view-toggle-btn active">📊 กราฟ</button>
+                                <button type="button" id="btnShowRegisTable" class="view-toggle-btn">📋 ตาราง</button>
+                            </div>
+                        </div>
+                        <div id="regisTypeChartContainer" class="chart-container" style="height: 260px;">
+                            <canvas id="regisTypeChart"></canvas>
+                        </div>
+                        <div id="regisTypeTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 260px;">
+                            <table class="opd-summary-table">
+                                <thead><tr>
+                                    <th style="width:50px;text-align:center;">ลำดับ</th>
+                                    <th>ประเภทการขึ้นทะเบียน</th>
+                                    <th style="text-align:right;">คน</th>
+                                    <th style="text-align:right;">(%)</th>
+                                </tr></thead>
+                                <tbody id="regisTypeTableBody"></tbody>
+                                <tfoot id="regisTypeTableFoot"></tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 12. RISK GROUP -->
+                    <div class="card chart-card">
+                        <div class="card-header-toggle">
+                            <h3>⚠️ กลุ่มเสี่ยงหลัก (RISK_GROUP)</h3>
                             <div class="chart-view-toggle">
                                 <button type="button" id="btnShowRiskGroupChart" class="view-toggle-btn active">📊 กราฟ</button>
                                 <button type="button" id="btnShowRiskGroupTable" class="view-toggle-btn">📋 ตาราง</button>
@@ -470,10 +519,10 @@
                         </div>
                     </div>
 
-                    <!-- 9. RISK TYPE -->
+                    <!-- 13. RISK TYPE -->
                     <div class="card chart-card">
                         <div class="card-header-toggle">
-                            <h3>🔴 ประเภทความเสี่ยง</h3>
+                            <h3>🔴 รายละเอียดความเสี่ยง (RISK_TYPE)</h3>
                             <div class="chart-view-toggle">
                                 <button type="button" id="btnShowRiskTypeChart" class="view-toggle-btn active">📊 กราฟ</button>
                                 <button type="button" id="btnShowRiskTypeTable" class="view-toggle-btn">📋 ตาราง</button>
@@ -486,7 +535,7 @@
                             <table class="opd-summary-table">
                                 <thead><tr>
                                     <th style="width:50px;text-align:center;">ลำดับ</th>
-                                    <th>ประเภทความเสี่ยง</th>
+                                    <th>รายละเอียดความเสี่ยง</th>
                                     <th style="text-align:right;">คน</th>
                                     <th style="text-align:right;">(%)</th>
                                 </tr></thead>
@@ -496,88 +545,36 @@
                         </div>
                     </div>
 
-                    <!-- 10. REGIS_TYPE -->
+                    <!-- 14. BMI Interpretation Chart -->
                     <div class="card chart-card">
                         <div class="card-header-toggle">
-                            <h3>📋 ประเภทขึ้นทะเบียน</h3>
+                            <div>
+                                <h3>⚖️ การแปลผล BMI (เกณฑ์คนไทย / WHO Asia-Pacific)</h3>
+                                <div id="bmiSummaryNote" style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">กำลังประมวลผลข้อมูล BMI...</div>
+                            </div>
                             <div class="chart-view-toggle">
-                                <button type="button" id="btnShowRegisChart" class="view-toggle-btn active">📊 กราฟ</button>
-                                <button type="button" id="btnShowRegisTable" class="view-toggle-btn">📋 ตาราง</button>
+                                <button type="button" id="btnShowBmiChart" class="view-toggle-btn active">📊 กราฟ</button>
+                                <button type="button" id="btnShowBmiTable" class="view-toggle-btn">📋 ตาราง</button>
                             </div>
                         </div>
-                        <div id="regisTypeChartContainer" class="chart-container" style="height: 260px;">
-                            <canvas id="regisTypeChart"></canvas>
+                        <div id="bmiChartContainer" class="chart-container" style="height: 240px;">
+                            <canvas id="bmiChart"></canvas>
                         </div>
-                        <div id="regisTypeTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 260px;">
+                        <div id="bmiTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 240px;">
                             <table class="opd-summary-table">
                                 <thead><tr>
                                     <th style="width:50px;text-align:center;">ลำดับ</th>
-                                    <th>ประเภท</th>
+                                    <th>กลุ่มแปลผล BMI</th>
                                     <th style="text-align:right;">คน</th>
-                                    <th style="text-align:right;">(%)</th>
+                                    <th style="text-align:right;">(%) จากที่มี BMI</th>
+                                    <th style="text-align:right;">(%) จากทั้งหมด</th>
                                 </tr></thead>
-                                <tbody id="regisTypeTableBody"></tbody>
-                                <tfoot id="regisTypeTableFoot"></tfoot>
+                                <tbody id="bmiTableBody"></tbody>
+                                <tfoot id="bmiTableFoot"></tfoot>
                             </table>
                         </div>
                     </div>
 
-                    <!-- 11. AFB_RESULT -->
-                    <div class="card chart-card">
-                        <div class="card-header-toggle">
-                            <h3>🔬 ผลตรวจเสมหะ (AFB_RESULT)</h3>
-                            <div class="chart-view-toggle">
-                                <button type="button" id="btnShowOccChart" class="view-toggle-btn active">📊 กราฟ</button>
-                                <button type="button" id="btnShowOccTable" class="view-toggle-btn">📋 ตาราง</button>
-                            </div>
-                        </div>
-                        <div id="occNameChartContainer" class="chart-container" style="height: 260px;">
-                            <canvas id="occNameChart"></canvas>
-                        </div>
-                        <div id="occNameTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 260px;">
-                            <table class="opd-summary-table">
-                                <thead><tr>
-                                    <th style="width:50px;text-align:center;">ลำดับ</th>
-                                    <th>ผลตรวจ AFB_RESULT</th>
-                                    <th style="text-align:right;">คน</th>
-                                    <th style="text-align:right;">(%)</th>
-                                </tr></thead>
-                                <tbody id="occNameTableBody"></tbody>
-                                <tfoot id="occNameTableFoot"></tfoot>
-                            </table>
-                        </div>
-                    </div>
-
-                </div>
-
-                <!-- 12. BMI Interpretation Chart (extracted from ADDR) -->
-                <div class="card chart-card" style="margin-top: 16px;">
-                    <div class="card-header-toggle">
-                        <div>
-                            <h3>⚖️ การแปลผล BMI (เกณฑ์คนไทย / WHO Asia-Pacific)</h3>
-                            <div id="bmiSummaryNote" style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">กำลังประมวลผลข้อมูล BMI...</div>
-                        </div>
-                        <div class="chart-view-toggle">
-                            <button type="button" id="btnShowBmiChart" class="view-toggle-btn active">📊 กราฟ</button>
-                            <button type="button" id="btnShowBmiTable" class="view-toggle-btn">📋 ตาราง</button>
-                        </div>
-                    </div>
-                    <div id="bmiChartContainer" class="chart-container" style="height: 260px;">
-                        <canvas id="bmiChart"></canvas>
-                    </div>
-                    <div id="bmiTableContainer" class="opd-summary-table-container scrollable-table-container" style="display: none; height: 280px;">
-                        <table class="opd-summary-table">
-                            <thead><tr>
-                                <th style="width:50px;text-align:center;">ลำดับ</th>
-                                <th>กลุ่มแปลผล BMI</th>
-                                <th style="text-align:right;">คน</th>
-                                <th style="text-align:right;">(%) จากที่มี BMI</th>
-                                <th style="text-align:right;">(%) จากทั้งหมด</th>
-                            </tr></thead>
-                            <tbody id="bmiTableBody"></tbody>
-                            <tfoot id="bmiTableFoot"></tfoot>
-                        </table>
-                    </div>
                 </div>
             </section>
             </div><!-- /#mainDashboardView -->
@@ -1069,6 +1066,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=76"></script>
+    <script src="script.js?v=77"></script>
 </body>
 </html>
